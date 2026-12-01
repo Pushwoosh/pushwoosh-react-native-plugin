@@ -5,6 +5,11 @@
 //
 
 #import "Pushwoosh.h"
+#if __has_include(<pushwoosh_react_native_plugin/pushwoosh_react_native_plugin-Swift.h>)
+#import <pushwoosh_react_native_plugin/pushwoosh_react_native_plugin-Swift.h>
+#else
+#import "pushwoosh_react_native_plugin-Swift.h"
+#endif
 
 #import <React/RCTUtils.h>
 #import <React/RCTBridge.h>
@@ -88,6 +93,7 @@ static NSString * const kPushOpenEvent = @"PWPushOpen";
 
 static NSString * const kPushOpenJSEvent = @"pushOpened";
 static NSString * const kPushReceivedJSEvent = @"pushReceived";
+static NSString * const kInboxMessageTapJSEvent = @"inboxMessageTap";
 
 /// Returns the push link only when it is a deep link this app can route itself, otherwise nil.
 ///
@@ -286,6 +292,12 @@ void pushwoosh_swizzle(Class cls, SEL fromChange, SEL toChange, IMP impl, const 
         class_addMethod(cls, fromChange, impl, signature);
     }
 }
+
+@interface PushwooshPlugin ()
+
+@property (nonatomic, strong) PWPluginInboxPresenter *inboxPresenter;
+
+@end
 
 @implementation PushwooshPlugin {
     NSString *lastPushwooshHash;
@@ -588,23 +600,30 @@ RCT_EXPORT_METHOD(addToApplicationIconBadgeNumber:(double)badgeNumber) {
 }
     
 RCT_EXPORT_METHOD(presentInboxUI:(NSDictionary *)styleDictionary) {
-    NSString *resourceBundlePath = [[NSBundle mainBundle] pathForResource:@"PushwooshInboxBundle" ofType:@"bundle"];
-    if (![NSBundle bundleWithPath:resourceBundlePath]) {
-        NSLog(@"[Pushwoosh][presentInboxUI] Error: PushwooshInboxBundle.bundle not found. Please launch \"node node_modules/pushwoosh-react-native-plugin/scripts/add_inbox_ios_resources.js\" from project root directory or manually add node_modules/pushwoosh-react-native-plugin/src/ios/PushwooshInboxBundle.bundle to your project.");
-    } else {
-        [[NSOperationQueue mainQueue] addOperationWithBlock:^{
-            PWIInboxViewController *inboxViewController = [PWIInboxUI createInboxControllerWithStyle:[self inboxStyleForDictionary:styleDictionary]];
-            inboxViewController.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:NSLocalizedString(@"Close", @"Close") style:UIBarButtonItemStylePlain target:self action:@selector(closeInbox)];
-            [[PushwooshPlugin findRootViewController] presentViewController:[[UINavigationController alloc] initWithRootViewController:inboxViewController] animated:YES completion:nil];
-            
-            __weak __typeof__(self) wself = self;
-            inboxViewController.onMessageClickBlock = ^(NSObject<PWInboxMessageProtocol> *message) {
-                if (message.type == PWInboxMessageTypeDeeplink) {
-                    [wself closeInbox];
-                }
-            };
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self.inboxPresenter presentWithStyle:styleDictionary ?: @{}
+                                        color:^UIColor *(id value) { return [RCTConvert UIColor:value]; }
+                                        image:^UIImage *(id value) { return [RCTConvert UIImage:value]; }
+                                         from:[PushwooshPlugin findRootViewController]];
+    });
+}
+
+- (PWPluginInboxPresenter *)inboxPresenter {
+    if (!_inboxPresenter) {
+        __weak __typeof__(self) wself = self;
+        _inboxPresenter = [[PWPluginInboxPresenter alloc] initOnMessageTap:^(id<PWInboxMessageProtocol> message, NSDictionary<NSString *, id> *tappedButton) {
+            [wself emitInboxMessageTap:(NSObject<PWInboxMessageProtocol> *)message tappedButton:tappedButton];
         }];
     }
+    return _inboxPresenter;
+}
+
+- (void)emitInboxMessageTap:(NSObject<PWInboxMessageProtocol> *)message tappedButton:(NSDictionary *)tappedButton {
+    NSMutableDictionary *body = [[self inboxMessageToDictionary:message] mutableCopy];
+    if (tappedButton) {
+        body[@"tappedButton"] = tappedButton;
+    }
+    [self sendJSEvent:kInboxMessageTapJSEvent withArgs:body];
 }
 
 RCT_EXPORT_METHOD(messagesWithNoActionPerformedCount:(RCTResponseSenderBlock)callback) {
@@ -648,6 +667,35 @@ RCT_EXPORT_METHOD(loadMessages:(RCTResponseSenderBlock)success fail:(RCTResponse
             success(@[ array ]);
         }
     }];
+}
+
+RCT_EXPORT_METHOD(getTabs:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+    resolve([PushwooshPlugin jsInboxTabsFrom:[PushwooshPlugin nativeInboxTabs]]);
+}
+
+/// The SDK's tabs object, or nil on SDKs without the tabs API (7.2.x and older).
++ (nullable id)nativeInboxTabs {
+    SEL inboxSelector = NSSelectorFromString(@"inbox");
+    if (![Pushwoosh respondsToSelector:inboxSelector]) {
+        return nil;
+    }
+    id center = ((id (*)(id, SEL))objc_msgSend)([Pushwoosh class], inboxSelector);
+    SEL getTabsSelector = NSSelectorFromString(@"getTabs");
+    if (![center respondsToSelector:getTabsSelector]) {
+        return nil;
+    }
+    return ((id (*)(id, SEL))objc_msgSend)(center, getTabsSelector);
+}
+
+/// JS shape of the SDK's tabs object: {id, title} per tab in server order; empty for nil or no tabs.
++ (NSArray<NSDictionary *> *)jsInboxTabsFrom:(nullable id)nativeTabs {
+    NSArray *tabs = [nativeTabs valueForKey:@"tabs"];
+    NSMutableArray<NSDictionary *> *result = [NSMutableArray arrayWithCapacity:tabs.count];
+    for (id tab in tabs) {
+        [result addObject:@{ @"id" : objectOrNull([tab valueForKey:@"identifier"]),
+                             @"title" : objectOrNull([tab valueForKey:@"title"]) }];
+    }
+    return result;
 }
 
 RCT_EXPORT_METHOD(readMessage:(NSString*)code) {
@@ -916,135 +964,6 @@ API_AVAILABLE(ios(10.0)) {
     return [formatter stringFromDate:date];
 }
 
-- (PWIInboxStyle *)inboxStyleForDictionary:(NSDictionary *)styleDictionary {
-    PWIInboxStyle *style = [PWIInboxStyle defaultStyle];
-    
-    NSDictionary *defaultImageDict = styleDictionary[@"defaultImageIcon"];
-    
-    if (defaultImageDict) {
-        style.defaultImageIcon = [RCTConvert UIImage:defaultImageDict];
-    }
-    
-    NSString *dateFormat = styleDictionary[@"dateFormat"];
-    
-    if (dateFormat) {
-        style.dateFormatterBlock = ^NSString *(NSDate *date, NSObject *owner) {
-            NSDateFormatter *formatter = [NSDateFormatter new];
-            formatter.dateFormat = dateFormat;
-            return [formatter stringFromDate:date];
-        };
-    }
-    
-    NSDictionary *listErrorImageDict = styleDictionary[@"listErrorImage"];
-    
-    if (listErrorImageDict) {
-        style.listErrorImage = [RCTConvert UIImage:listErrorImageDict];
-    }
-    
-    NSDictionary *listEmptyImageDict = styleDictionary[@"listEmptyImage"];
-    
-    if (listEmptyImageDict) {
-        style.listEmptyImage = [RCTConvert UIImage:listEmptyImageDict];
-    }
-    
-    NSDictionary *unreadImageDict = styleDictionary[@"unreadImage"];
-    
-    if (unreadImageDict) {
-        style.unreadImage = [RCTConvert UIImage:unreadImageDict];
-    }
-    
-    NSString *listErrorMessage = styleDictionary[@"listErrorMessage"];
-    
-    if (listErrorMessage) {
-        style.listErrorMessage = listErrorMessage;
-    }
-    
-    NSString *listEmptyMessage = styleDictionary[@"listEmptyMessage"];
-    
-    if (listEmptyMessage) {
-        style.listEmptyMessage = listEmptyMessage;
-    }
-    
-    NSNumber *accentColorValue = styleDictionary[@"accentColor"];
-    
-    if (accentColorValue) {
-        style.accentColor = [RCTConvert UIColor:accentColorValue];
-    }
-    
-    NSNumber *defaultTextColorValue = styleDictionary[@"defaultTextColor"];
-    
-    if (defaultTextColorValue) {
-        style.defaultTextColor = [RCTConvert UIColor:defaultTextColorValue];
-    }
-    
-    NSNumber *backgroundColorValue = styleDictionary[@"backgroundColor"];
-    
-    if (backgroundColorValue) {
-        style.backgroundColor = [RCTConvert UIColor:backgroundColorValue];
-    }
-    
-    if (accentColorValue) {
-        style.accentColor = [RCTConvert UIColor:accentColorValue];
-    }
-    
-    NSNumber *highlightColorValue = styleDictionary[@"highlightColor"];
-    
-    if (highlightColorValue) {
-        style.selectionColor = [RCTConvert UIColor:highlightColorValue];
-    }
-    
-    NSNumber *titleColorValue = styleDictionary[@"titleColor"];
-    
-    if (titleColorValue) {
-        style.titleColor = [RCTConvert UIColor:titleColorValue];
-    }
-    
-    NSNumber *descriptionColorValue = styleDictionary[@"descriptionColor"];
-    
-    if (descriptionColorValue) {
-        style.descriptionColor = [RCTConvert UIColor:descriptionColorValue];
-    }
-    
-    NSNumber *dateColorValue = styleDictionary[@"dateColor"];
-    
-    if (dateColorValue) {
-        style.dateColor = [RCTConvert UIColor:dateColorValue];
-    }
-    
-    NSNumber *dividerColorValue = styleDictionary[@"dividerColor"];
-    
-    if (dividerColorValue) {
-        style.separatorColor = [RCTConvert UIColor:dividerColorValue];
-    }
-    
-    NSNumber *barBackgroundColor = styleDictionary[@"barBackgroundColor"];
-    
-    if (barBackgroundColor) {
-        style.barBackgroundColor = [RCTConvert UIColor:barBackgroundColor];
-    }
-    
-    NSNumber *barAccentColor = styleDictionary[@"barAccentColor"];
-    
-    if (barAccentColor) {
-        style.barAccentColor = [RCTConvert UIColor:barAccentColor];
-    }
-    
-    NSNumber *barTextColor = styleDictionary[@"barTextColor"];
-    
-    if (barTextColor) {
-        style.barTextColor = [RCTConvert UIColor:barTextColor];
-    }
-    
-    return style;
-}
-
-- (void)closeInbox {
-    UIViewController *topViewController = [PushwooshPlugin findRootViewController];
-    if ([topViewController isKindOfClass:[UINavigationController class]] && [((UINavigationController*)topViewController).viewControllers.firstObject isKindOfClass:[PWIInboxViewController class]]) {
-        [topViewController dismissViewControllerAnimated:YES completion:nil];
-    }
-}
-
 + (UIViewController*)findRootViewController {
     UIApplication *sharedApplication = [UIApplication valueForKey:@"sharedApplication"];
     UIViewController *controller = sharedApplication.keyWindow.rootViewController;
@@ -1231,7 +1150,7 @@ RCT_EXPORT_METHOD(getRichMediaType:(RCTResponseSenderBlock)callback) {
 }
 
 - (NSArray<NSString *> *)supportedEvents {
-    return @[ kPushOpenJSEvent, kPushReceivedJSEvent ];
+    return @[ kPushOpenJSEvent, kPushReceivedJSEvent, kInboxMessageTapJSEvent ];
 }
 
 @end

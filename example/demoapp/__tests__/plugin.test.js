@@ -53,6 +53,23 @@ const loadPlugin = nativeModule => {
 
 const F = expect.any(Function);
 const cb = () => {};
+const allNewInboxKeys = {
+  swipeToDeleteEnabled: true,
+  automaticReadOnDisplay: true,
+  automaticReadOnDisappear: false,
+  enableDarkTheme: true,
+  pinningEnabled: true,
+  pinIndicatorVisible: true,
+  pinIndicatorColor: 0xffff0000,
+  pinIndicatorImage: {uri: 'icon.png', width: 1, height: 1, scale: 1},
+  inlineButtonsEnabled: true,
+  buttonTextColor: 0xffffffff,
+  buttonBackgroundColor: 0xff0000ff,
+  buttonFontSize: 14,
+  buttonCornerRadius: 8,
+  handleMessageTap: true,
+  barTitle: 'Messages',
+};
 
 // Wrapper methods whose native counterpart has another name (`register` is a C++ keyword).
 const nativeName = {register: 'registerForPushNotifications'};
@@ -122,6 +139,7 @@ const forwarding = [
     [{dateFormat: 'dd.MM.yyyy'}],
     [{dateFormat: 'dd.MM.yyyy'}],
   ],
+  ['presentInboxUI', [allNewInboxKeys], [allNewInboxKeys]],
   ['presentInboxUI', [], [undefined]],
   ['messagesWithNoActionPerformedCount', [cb], [cb]],
   ['unreadMessagesCount', [cb], [cb]],
@@ -172,6 +190,17 @@ describe('pushwoosh-react-native-plugin JS wrapper', () => {
       expect(nativeMethod).toHaveBeenCalledWith(...nativeArgs);
     },
   );
+
+  it('getTabs resolves with what native resolves', async () => {
+    const native = makeNativeModule();
+    native.getTabs.mockResolvedValue([{id: 'promo', title: 'Promo'}]);
+    const plugin = loadPlugin(native);
+
+    await expect(plugin.getTabs()).resolves.toEqual([
+      {id: 'promo', title: 'Promo'},
+    ]);
+    expect(native.getTabs).toHaveBeenCalledWith();
+  });
 
   it('rejects an empty user id for setUserEmails without calling native', () => {
     const native = makeNativeModule();

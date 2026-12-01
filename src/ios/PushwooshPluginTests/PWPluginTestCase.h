@@ -31,11 +31,19 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)getTags:(nullable RCTResponseSenderBlock)success error:(nullable RCTResponseSenderBlock)error;
 - (void)setUserId:(NSString *)userId success:(nullable RCTResponseSenderBlock)success error:(nullable RCTResponseSenderBlock)error;
 - (void)loadMessages:(nullable RCTResponseSenderBlock)success fail:(nullable RCTResponseSenderBlock)fail;
+- (void)getTabs:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject;
 - (void)setRichMediaType:(double)type;
 - (void)getRichMediaType:(RCTResponseSenderBlock)callback;
 - (void)isCommunicationEnabled:(RCTResponseSenderBlock)callback;
 - (void)setCommunicationEnabled:(BOOL)enabled success:(RCTResponseSenderBlock)success error:(nullable RCTResponseSenderBlock)error;
 - (void)createLocalNotification:(NSDictionary *)params;
+- (void)emitInboxMessageTap:(NSObject<PWInboxMessageProtocol> *)message tappedButton:(nullable NSDictionary *)tappedButton;
+
+@end
+
+@interface PushwooshPlugin (PWPluginTestClassSelectors)
+
++ (NSArray<NSDictionary *> *)jsInboxTabsFrom:(nullable id)nativeTabs;
 
 @end
 

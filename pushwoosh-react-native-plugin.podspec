@@ -1,14 +1,15 @@
 Pod::Spec.new do |s|
   s.name             = "pushwoosh-react-native-plugin"
-  s.version          = "7.0.6"
+  s.version          = "7.0.7"
   s.summary          = "React Native Pushwoosh Push Notifications module"
   s.requires_arc = true
   s.author       = 'Pushwoosh'
   s.license      = 'MIT'
   s.homepage     = 'n/a'
   s.source       = { :git => "https://github.com/Pushwoosh/pushwoosh-react-native-plugin.git" }
-  s.source_files = 'src/ios/PushwooshPlugin/Pushwoosh.{h,mm}', 'src/ios/PushwooshPlugin/PWEventDispatcher.{h,m}'
-  s.platform     = :ios, "13.0"
+  s.source_files = 'src/ios/PushwooshPlugin/*.{h,m,mm,swift}'
+  s.platform     = :ios, "15.0"
+  s.swift_version = '5.0'
   s.static_framework = true
 
   # React Native 0.71+ adds React-Core and, when the New Architecture is on, the codegen and
@@ -24,11 +25,8 @@ Pod::Spec.new do |s|
   if spm_available && defined?(pushwoosh_spm_post_install)
     spm_dependency(s,
       url: 'https://github.com/Pushwoosh/Pushwoosh-XCFramework.git',
-      requirement: { 'kind' => 'exactVersion', 'version' => '7.2.10' },
-      products: ['PushwooshFramework', 'PushwooshCore', 'PushwooshBridge'])
-    # The package has no Inbox UI with the same API, so its last trunk build (7.0.42) ships with the plugin.
-    s.vendored_frameworks = 'src/ios/PushwooshInboxUI.xcframework'
-    s.resources = 'src/ios/PushwooshInboxBundle.bundle'
+      requirement: { 'kind' => 'exactVersion', 'version' => '7.3.2' },
+      products: ['PushwooshFramework', 'PushwooshCore', 'PushwooshBridge', 'PushwooshInboxKit'])
   else
     if spm_available && defined?(Pod::UI)
       message = 'pushwoosh-react-native-plugin: CocoaPods trunk becomes read-only on December 2, 2026, ' \
@@ -41,6 +39,6 @@ Pod::Spec.new do |s|
       Pod::UI.warn message unless queued
     end
     s.dependency 'PushwooshXCFramework', '7.2.8'
-    s.dependency 'PushwooshInboxUIXCFramework', '7.0.42'
+    s.dependency 'PushwooshXCFramework/PushwooshInboxKit', '7.2.8'
   end
 end

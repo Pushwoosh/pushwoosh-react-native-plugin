@@ -42,3 +42,8 @@ test('the log keeps only the newest entries', () => {
     })();
     expect(newest).toBe('push 29');
 });
+
+test('pushText shows an Inbox tap with the button that was tapped', () => {
+    expect(pushText({ title: 'Sale', message: 'body' })).toBe('Sale');
+    expect(pushText({ title: 'Sale', tappedButton: { title: 'Open', action: 'openURL' } })).toBe('Sale [Open]');
+});

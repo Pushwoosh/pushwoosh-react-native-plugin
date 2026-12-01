@@ -44,6 +44,7 @@ export interface Spec extends TurboModule {
   unreadMessagesCount(callback: (count: number) => void): void;
   messagesCount(callback: (count: number) => void): void;
   loadMessages(success: (messages: Array<Object>) => void, fail: (message: string) => void): void;
+  getTabs(): Promise<Array<Object>>;
   readMessage(code: string): void;
   readMessages(codes: Array<string>): void;
   deleteMessage(code: string): void;

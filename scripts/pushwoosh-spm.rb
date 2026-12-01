@@ -13,8 +13,11 @@
 #
 #   post_install do |installer|
 #     react_native_post_install(installer, config[:reactNativePath], :mac_catalyst_enabled => false)
-#     pushwoosh_spm_post_install(installer, extra_targets: ['NotificationService'])
+#     pushwoosh_spm_post_install(installer, extra_targets: ['NotificationService'], in_app: true)
 #   end
+#
+# `in_app: true` also links the optional PushwooshInApp product into the app targets, never into
+# extra_targets; removing the flag takes it out again on the next pod install.
 #
 # It runs after react_native_post_install because that is where React Native records the package
 # in the Pods project; the package version is read from there, so the podspec stays the only
@@ -25,23 +28,41 @@ require 'xcodeproj'
 module PushwooshSPM
   PACKAGE_URL = 'https://github.com/Pushwoosh/Pushwoosh-XCFramework.git'.freeze
   PLUGIN_POD = 'pushwoosh-react-native-plugin'.freeze
-  PRODUCTS = %w[PushwooshFramework PushwooshCore PushwooshBridge].freeze
-  TRUNK_PODS = %w[PushwooshXCFramework PushwooshInboxUIXCFramework].freeze
+  PLUGIN_MODULE = 'pushwoosh_react_native_plugin'.freeze
+  PRODUCTS = %w[PushwooshFramework PushwooshCore PushwooshBridge PushwooshInboxKit].freeze
+  TRUNK_PODS = %w[PushwooshXCFramework].freeze
+  IN_APP_PRODUCT = 'PushwooshInApp'.freeze
 
   module_function
 
-  def post_install(installer, extra_targets: [])
+  def post_install(installer, extra_targets: [], in_app: false)
+    unless [true, false].include?(in_app)
+      raise "pushwoosh_spm_post_install: in_app must be true or false, got #{in_app.inspect}"
+    end
     package = installer.pods_project && find_package(installer.pods_project)
     unless package
+      if in_app
+        log 'in_app: true needs the Swift package (React Native 0.75+ with this helper); ' \
+            'PushwooshInApp is not linked'
+      end
       log 'no Pushwoosh package in the Pods project (React Native below 0.75, or the helper ran ' \
           'before react_native_post_install): nothing to do'
       return
     end
     requirement = checked_requirement(package.requirement)
     warn_about_trunk_pods(installer)
+    relink_flattened_module_map(installer)
+    apps = app_targets(installer)
     targets_by_project(installer, extra_targets).each do |project, targets|
       reference = ensure_package(project, requirement)
       targets.each { |target| ensure_products(project, target, reference) }
+      native_targets(project).each do |target|
+        if in_app && apps.include?(target)
+          ensure_product(project, target, reference, IN_APP_PRODUCT)
+        else
+          remove_product(target, IN_APP_PRODUCT)
+        end
+      end
       project.save
     end
   end
@@ -85,6 +106,21 @@ module PushwooshSPM
       add_target(result, target.project, target)
     end
     result
+  end
+
+  def app_targets(installer)
+    installer.aggregate_targets.flat_map do |aggregate|
+      next [] unless aggregate.pod_targets.any? { |pod| pod.pod_name == PLUGIN_POD }
+      aggregate.user_targets.select do |target|
+        target.respond_to?(:product_type) &&
+          target.product_type == Xcodeproj::Constants::PRODUCT_TYPE_UTI[:application]
+      end
+    end.uniq
+  end
+
+  # Aggregate and legacy targets (SwiftLint, run scripts) cannot link package products.
+  def native_targets(project)
+    project.targets.grep(Xcodeproj::Project::Object::PBXNativeTarget)
   end
 
   def add_target(result, project, target)
@@ -136,7 +172,7 @@ module PushwooshSPM
     return if duplicates.empty?
     log "removing #{duplicates.size} duplicate reference(s) to #{PACKAGE_URL} in " \
         "#{File.basename(project.path)}"
-    project.targets.each { |target| repoint_products(target, keep, duplicates) }
+    native_targets(project).each { |target| repoint_products(target, keep, duplicates) }
     duplicates.each do |reference|
       project.root_object.package_references.delete(reference)
       reference.remove_from_project
@@ -166,20 +202,56 @@ module PushwooshSPM
   end
 
   def ensure_products(project, target, reference)
-    PRODUCTS.each do |name|
-      dependency = target.package_product_dependencies.find { |candidate| candidate.product_name == name }
-      unless dependency
-        dependency = project.new(Xcodeproj::Project::Object::XCSwiftPackageProductDependency)
-        dependency.product_name = name
-        target.package_product_dependencies << dependency
-        log "adding #{name} to #{target.name}"
+    PRODUCTS.each { |name| ensure_product(project, target, reference, name) }
+  end
+
+  def ensure_product(project, target, reference, name)
+    dependency = target.package_product_dependencies.find { |candidate| candidate.product_name == name }
+    unless dependency
+      dependency = project.new(Xcodeproj::Project::Object::XCSwiftPackageProductDependency)
+      dependency.product_name = name
+      target.package_product_dependencies << dependency
+      log "adding #{name} to #{target.name}"
+    end
+    dependency.package = reference
+    phase = target.frameworks_build_phase
+    return if phase.files.any? { |file| file.product_ref == dependency }
+    file = project.new(Xcodeproj::Project::Object::PBXBuildFile)
+    file.product_ref = dependency
+    phase.files << file
+  end
+
+  def remove_product(target, name)
+    target.package_product_dependencies.to_a.each do |dependency|
+      next unless dependency.product_name == name
+      log "removing #{name} from #{target.name}"
+      drop_product(target, dependency)
+    end
+  end
+
+  # React Native 0.87 builds a pod with a Swift package into the products root and moves the apps'
+  # module map flags to <pod>.modulemap there, but the plugin's map is named after its module
+  # (underscores), not its pod (dashes), so that rewrite misses it and every app target fails with
+  # "module map file not found". The in-memory configs are edited, as React Native does, because
+  # later post_install steps save the same objects again.
+  def relink_flattened_module_map(installer)
+    plugin = installer.pods_project.targets.find { |target| target.name == PLUGIN_POD }
+    return unless plugin && plugin.build_configurations.any? do |config|
+      config.build_settings['CONFIGURATION_BUILD_DIR'] == '${PODS_CONFIGURATION_BUILD_DIR}'
+    end
+    nested = "${PODS_CONFIGURATION_BUILD_DIR}/#{PLUGIN_POD}/#{PLUGIN_MODULE}.modulemap"
+    flat = "${PODS_CONFIGURATION_BUILD_DIR}/#{PLUGIN_MODULE}.modulemap"
+    installer.aggregate_targets.each do |aggregate|
+      aggregate.xcconfigs.each do |config_name, config|
+        changed = false
+        %w[OTHER_CFLAGS OTHER_SWIFT_FLAGS].each do |key|
+          value = config.attributes[key]
+          next unless value && value.include?(nested)
+          config.attributes[key] = value.gsub(nested, flat)
+          changed = true
+        end
+        config.save_as(Pathname.new(aggregate.xcconfig_path(config_name))) if changed
       end
-      dependency.package = reference
-      phase = target.frameworks_build_phase
-      next if phase.files.any? { |file| file.product_ref == dependency }
-      file = project.new(Xcodeproj::Project::Object::PBXBuildFile)
-      file.product_ref = dependency
-      phase.files << file
     end
   end
 
@@ -205,6 +277,6 @@ module PushwooshSPM
   end
 end
 
-def pushwoosh_spm_post_install(installer, extra_targets: [])
-  PushwooshSPM.post_install(installer, extra_targets: extra_targets)
+def pushwoosh_spm_post_install(installer, extra_targets: [], in_app: false)
+  PushwooshSPM.post_install(installer, extra_targets: extra_targets, in_app: in_app)
 end

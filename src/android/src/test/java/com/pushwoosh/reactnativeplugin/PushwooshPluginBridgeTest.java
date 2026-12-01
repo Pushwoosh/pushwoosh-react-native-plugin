@@ -20,6 +20,7 @@ import android.content.Intent;
 import com.facebook.react.bridge.Callback;
 import com.facebook.react.bridge.JavaOnlyArray;
 import com.facebook.react.bridge.JavaOnlyMap;
+import com.facebook.react.bridge.Promise;
 import com.facebook.react.bridge.ReactApplicationContext;
 import com.facebook.react.bridge.ReadableArray;
 import com.facebook.react.bridge.ReadableMap;
@@ -33,6 +34,8 @@ import com.pushwoosh.function.Result;
 import com.pushwoosh.inbox.PushwooshInbox;
 import com.pushwoosh.inbox.data.InboxMessage;
 import com.pushwoosh.inbox.data.InboxMessageType;
+import com.pushwoosh.inbox.data.InboxTab;
+import com.pushwoosh.inbox.data.InboxTabs;
 import com.pushwoosh.inbox.exception.InboxMessagesException;
 import com.pushwoosh.inbox.ui.PushwooshInboxStyle;
 import com.pushwoosh.inbox.ui.presentation.view.activity.InboxActivity;
@@ -175,6 +178,56 @@ public class PushwooshPluginBridgeTest {
 
         verify(error).invoke(anyString());
         verifyNoInteractions(success);
+    }
+
+    // Verifies that getTabs() resolves the tabs as {id, title} maps in server order, without "All".
+    @Test
+    public void testGetTabsResolvesTabsInServerOrderWhenNativeHasTabs() {
+        Promise promise = mock(Promise.class);
+        try (MockedStatic<PushwooshInbox> inbox = mockStatic(PushwooshInbox.class)) {
+            inbox.when(PushwooshInbox::getTabs).thenReturn(new InboxTabs("All", Arrays.asList(new InboxTab("b", "B"), new InboxTab("a", "A"))));
+
+            plugin.getTabs(promise);
+        }
+
+        ArgumentCaptor<Object> resolved = ArgumentCaptor.forClass(Object.class);
+        verify(promise).resolve(resolved.capture());
+        ReadableArray tabs = (ReadableArray) resolved.getValue();
+        assertEquals(2, tabs.size());
+        assertEquals("b", tabs.getMap(0).getString("id"));
+        assertEquals("B", tabs.getMap(0).getString("title"));
+        assertEquals("a", tabs.getMap(1).getString("id"));
+        assertEquals("A", tabs.getMap(1).getString("title"));
+    }
+
+    // Verifies that getTabs() resolves an empty array when the SDK has no tabs.
+    @Test
+    public void testGetTabsResolvesEmptyArrayWhenNativeHasNoTabs() {
+        Promise promise = mock(Promise.class);
+        try (MockedStatic<PushwooshInbox> inbox = mockStatic(PushwooshInbox.class)) {
+            inbox.when(PushwooshInbox::getTabs).thenReturn(null);
+
+            plugin.getTabs(promise);
+        }
+
+        ArgumentCaptor<Object> resolved = ArgumentCaptor.forClass(Object.class);
+        verify(promise).resolve(resolved.capture());
+        assertEquals(0, ((ReadableArray) resolved.getValue()).size());
+    }
+
+    // Verifies that getTabs() before Pushwoosh.init rejects the promise with the SDK's message instead of crashing.
+    @Test
+    public void testGetTabsRejectsWhenNativeThrows() {
+        Promise promise = mock(Promise.class);
+        IllegalStateException failure = new IllegalStateException("not initialized");
+        try (MockedStatic<PushwooshInbox> inbox = mockStatic(PushwooshInbox.class)) {
+            inbox.when(PushwooshInbox::getTabs).thenThrow(failure);
+
+            plugin.getTabs(promise);
+        }
+
+        verify(promise).reject("getTabs", "not initialized", failure);
+        verify(promise, never()).resolve(any());
     }
 
     // Verifies that readMessages() with no codes asks the SDK to read nothing instead of throwing.

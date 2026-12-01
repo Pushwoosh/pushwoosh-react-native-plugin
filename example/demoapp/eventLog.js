@@ -33,7 +33,8 @@ export function pushText(payload) {
         return String(payload);
     }
     if (typeof payload.title === 'string') {
-        return payload.title;
+        const button = payload.tappedButton;
+        return button && typeof button.title === 'string' ? `${payload.title} [${button.title}]` : payload.title;
     }
     const alert = payload.aps?.alert;
     if (typeof alert === 'string') {

@@ -144,7 +144,7 @@ android {
 }
 
 ext {
-    pushwoosh = "6.17.0"
+    pushwoosh = "6.17.4"
 }
 
 dependencies {

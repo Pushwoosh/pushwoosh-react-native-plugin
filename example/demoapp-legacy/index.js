@@ -29,4 +29,10 @@ DeviceEventEmitter.addListener('pushOpened', e => {
   recordEvent('pushOpened', e);
 });
 
+// iOS only: fired when the user taps an Inbox card or one of its buttons
+DeviceEventEmitter.addListener('inboxMessageTap', e => {
+  console.log('inboxMessageTap: ' + JSON.stringify(e));
+  recordEvent('inboxMessageTap', e);
+});
+
 enableScreens();

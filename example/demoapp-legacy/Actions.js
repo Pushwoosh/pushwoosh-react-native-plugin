@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, StyleSheet, TextInput, ScrollView, TouchableOpacity, Text, Image } from 'react-native';
+import { View, StyleSheet, TextInput, ScrollView, TouchableOpacity, Text, Image, processColor } from 'react-native';
 import Pushwoosh from 'pushwoosh-react-native-plugin';
 import { pushText, subscribeToEvents } from './eventLog';
 
@@ -55,6 +55,24 @@ const Button = ({ testID, buttonText, onPress }) => {
             </TouchableOpacity>
         </View>
     );
+};
+
+// Every iOS style key of the Inbox screen: colors through processColor, images through resolveAssetSource.
+const styledInbox = {
+    barTitle: 'Demo Inbox',
+    swipeToDeleteEnabled: true,
+    automaticReadOnDisplay: true,
+    automaticReadOnDisappear: false,
+    enableDarkTheme: true,
+    pinningEnabled: true,
+    pinIndicatorVisible: true,
+    pinIndicatorColor: processColor('#800080'),
+    pinIndicatorImage: Image.resolveAssetSource(require('./logos.png')),
+    inlineButtonsEnabled: true,
+    buttonTextColor: processColor('#ffffff'),
+    buttonBackgroundColor: processColor('#800080'),
+    buttonFontSize: 15,
+    buttonCornerRadius: 8,
 };
 
 const Actions = () => {
@@ -302,6 +320,23 @@ const Actions = () => {
                 *     \_/
                 */
                 Pushwoosh.presentInboxUI();
+            }}/>
+            <Button testID="show-inbox-styled" buttonText="SHOW INBOX (STYLED)" onPress={() => {
+                // handleMessageTap is not set: the SDK acts on a card or button tap itself.
+                Pushwoosh.presentInboxUI(styledInbox);
+            }}/>
+            <Button testID="show-inbox-handled" buttonText="SHOW INBOX (APP HANDLES TAPS)" onPress={() => {
+                // The SDK leaves taps to the app; they arrive as inboxMessageTap events (iOS).
+                Pushwoosh.presentInboxUI({ ...styledInbox, handleMessageTap: true });
+            }}/>
+            <Button testID="get-tabs" buttonText="GET INBOX TABS" onPress={() => {
+                Pushwoosh.getTabs()
+                    .then((tabs) => {
+                        report(JSON.stringify(tabs));
+                    })
+                    .catch((e) => {
+                        report('getTabs failed: ' + e);
+                    });
             }}/>
             <Button testID="show-push-alert"
                 buttonText="SHOW PUSH NOTIFICATION ALERT"  onPress={() => {

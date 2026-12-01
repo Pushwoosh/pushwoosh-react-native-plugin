@@ -15,13 +15,11 @@
 #import <PushwooshFramework/PWInbox.h>
 #import <PushwooshCore/PWInAppManager.h>
 #import <PushwooshCore/PWMedia.h>
-#import <PushwooshInboxUI/PushwooshInboxUI.h>
 #else
 #import "PushNotificationManager.h"
 #import "PWInbox.h"
 #import "PWInAppManager.h"
 #import "PWMedia.h"
-#import "PushwooshInboxUI.h"
 #endif
 
 #ifdef RCT_NEW_ARCH_ENABLED

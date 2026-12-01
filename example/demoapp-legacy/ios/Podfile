@@ -17,9 +17,12 @@ end
 # The notification service extension links PushwooshFramework, which since 7.2 is split into
 # PushwooshCore and PushwooshBridge. Without its own pod target the extension gets none of
 # them and fails to build the module. It deliberately does not inherit from the app target:
-# an extension has no business pulling in React Native.
+# an extension has no business pulling in React Native. It takes the same subspecs as the
+# plugin: a different set makes CocoaPods build the pod twice and both copies produce the same
+# frameworks ("Multiple commands produce").
 target 'NotificationService' do
   pod 'PushwooshXCFramework'
+  pod 'PushwooshXCFramework/PushwooshInboxKit'
 end
 
 target 'demoapp' do

@@ -10,6 +10,9 @@
 		0C80B921A6F3F58F76C31292 /* libPods-demoapp.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 5DCACB8F33CDC322A6C60F78 /* libPods-demoapp.a */; };
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
 		1573ED2A5576D424B525F5CC /* PushwooshPluginBridgeTests.mm in Sources */ = {isa = PBXBuildFile; fileRef = BCDCF996F931743958BAC9A0 /* PushwooshPluginBridgeTests.mm */; };
+		168D9E4D17EBE5AFF7FB0A16 /* PushwooshInboxKit in Frameworks */ = {isa = PBXBuildFile; productRef = 801351731221F03856119CE0 /* PushwooshInboxKit */; };
+		1BDB79E869DA88F358AD827F /* PushwooshInApp in Frameworks */ = {isa = PBXBuildFile; productRef = A9037B62F6A337C3340A5F1D /* PushwooshInApp */; };
+		2CD2A03DECFBBD366ACB6B28 /* PWPluginInboxPresenterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F81AD2E4D609DEDA095C686E /* PWPluginInboxPresenterTests.swift */; };
 		2F8017080FD06CB6BD083CEF /* PushwooshFramework in Frameworks */ = {isa = PBXBuildFile; productRef = 5050E16AB3F0665A5CC1FB6D /* PushwooshFramework */; };
 		303A293CA3AE4FB6963CC672 /* PushwooshBridge in Frameworks */ = {isa = PBXBuildFile; productRef = C859B86C349D03EF48B52327 /* PushwooshBridge */; };
 		4483C94110E7CF5361B3E0FB /* libPods-PushwooshPluginTests.a in Frameworks */ = {isa = PBXBuildFile; fileRef = AA8FEA076974F7C67DF8BE60 /* libPods-PushwooshPluginTests.a */; };
@@ -27,10 +30,12 @@
 		A691614CA97788CA909810BF /* PushwooshCore in Frameworks */ = {isa = PBXBuildFile; productRef = 9820E42CC97E7E584E807B83 /* PushwooshCore */; };
 		ABD975050F50928DF30E1821 /* PushwooshPluginArchitectureTests.mm in Sources */ = {isa = PBXBuildFile; fileRef = 666BC6F941E0A346A8E893DD /* PushwooshPluginArchitectureTests.mm */; };
 		C16F96A3B4296D46B143AC12 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 51E85F255BEC2D250989F5AE /* Foundation.framework */; };
+		C8CD47809A92E17883AB813D /* PushwooshInboxKit in Frameworks */ = {isa = PBXBuildFile; productRef = 0BE4B08E1F6C6F2DFC9EE6FB /* PushwooshInboxKit */; };
 		DA8A1005F3DCE7D27FE03AF4 /* PushwooshCore in Frameworks */ = {isa = PBXBuildFile; productRef = 8815385D20AF091F24E20F2C /* PushwooshCore */; };
 		DF739FCADBFC1BEF3728DA18 /* PushwooshFramework in Frameworks */ = {isa = PBXBuildFile; productRef = 47850D33D1A09639B7E27832 /* PushwooshFramework */; };
 		E03698DD0E50170C0EC76816 /* PushwooshCore in Frameworks */ = {isa = PBXBuildFile; productRef = 9B4DA539B0AD406A742B2A9D /* PushwooshCore */; };
 		E7B9DA82780ADBECE1AE52F4 /* NotificationService.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 74B3F4ED5EA02F5DF4D11FC2 /* NotificationService.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		E9B3014AD8004A1AEF800BE1 /* PushwooshInboxKit in Frameworks */ = {isa = PBXBuildFile; productRef = 9C0024160865590F26A794FD /* PushwooshInboxKit */; };
 		FC330673B92E260EEBEA2CA6 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
@@ -95,6 +100,7 @@
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
 		F38304913E198D194C09F2D2 /* Pods-NotificationService.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-NotificationService.release.xcconfig"; path = "Target Support Files/Pods-NotificationService/Pods-NotificationService.release.xcconfig"; sourceTree = "<group>"; };
 		F49091CE6B18F8AE4354B1B7 /* PWPluginTestCase.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = PWPluginTestCase.h; sourceTree = "<group>"; };
+		F81AD2E4D609DEDA095C686E /* PWPluginInboxPresenterTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PWPluginInboxPresenterTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -106,6 +112,8 @@
 				87255B774AE7B2D2A38B9097 /* PushwooshFramework in Frameworks */,
 				A691614CA97788CA909810BF /* PushwooshCore in Frameworks */,
 				761FF83C03DE365F53E2EF42 /* PushwooshBridge in Frameworks */,
+				C8CD47809A92E17883AB813D /* PushwooshInboxKit in Frameworks */,
+				1BDB79E869DA88F358AD827F /* PushwooshInApp in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -118,6 +126,7 @@
 				2F8017080FD06CB6BD083CEF /* PushwooshFramework in Frameworks */,
 				DA8A1005F3DCE7D27FE03AF4 /* PushwooshCore in Frameworks */,
 				303A293CA3AE4FB6963CC672 /* PushwooshBridge in Frameworks */,
+				E9B3014AD8004A1AEF800BE1 /* PushwooshInboxKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -130,6 +139,7 @@
 				DF739FCADBFC1BEF3728DA18 /* PushwooshFramework in Frameworks */,
 				E03698DD0E50170C0EC76816 /* PushwooshCore in Frameworks */,
 				A3A6871DAB2DB6524ED833B1 /* PushwooshBridge in Frameworks */,
+				168D9E4D17EBE5AFF7FB0A16 /* PushwooshInboxKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -214,6 +224,7 @@
 				BCDCF996F931743958BAC9A0 /* PushwooshPluginBridgeTests.mm */,
 				3CD2AC746EA62273B0EC520B /* PushwooshPluginEventTests.mm */,
 				795AACF748C909943A124A5D /* PushwooshPluginInitTests.mm */,
+				F81AD2E4D609DEDA095C686E /* PWPluginInboxPresenterTests.swift */,
 			);
 			name = PushwooshPluginTests;
 			path = ../../../src/ios/PushwooshPluginTests;
@@ -266,6 +277,8 @@
 				7F422128C5A5F6A4C5F27057 /* PushwooshFramework */,
 				9820E42CC97E7E584E807B83 /* PushwooshCore */,
 				BD6AEABFC187A33866A2C39E /* PushwooshBridge */,
+				0BE4B08E1F6C6F2DFC9EE6FB /* PushwooshInboxKit */,
+				A9037B62F6A337C3340A5F1D /* PushwooshInApp */,
 			);
 			productName = demoapp;
 			productReference = 13B07F961A680F5B00A75B9A /* demoapp.app */;
@@ -290,6 +303,7 @@
 				5050E16AB3F0665A5CC1FB6D /* PushwooshFramework */,
 				8815385D20AF091F24E20F2C /* PushwooshCore */,
 				C859B86C349D03EF48B52327 /* PushwooshBridge */,
+				9C0024160865590F26A794FD /* PushwooshInboxKit */,
 			);
 			productName = PushwooshPluginTests;
 			productReference = 7A22B6E74C755A017107690E /* PushwooshPluginTests.xctest */;
@@ -313,6 +327,7 @@
 				47850D33D1A09639B7E27832 /* PushwooshFramework */,
 				9B4DA539B0AD406A742B2A9D /* PushwooshCore */,
 				1A09FF8441F46E883EEA883B /* PushwooshBridge */,
+				801351731221F03856119CE0 /* PushwooshInboxKit */,
 			);
 			productName = NotificationService;
 			productReference = 74B3F4ED5EA02F5DF4D11FC2 /* NotificationService.appex */;
@@ -518,6 +533,7 @@
 				1573ED2A5576D424B525F5CC /* PushwooshPluginBridgeTests.mm in Sources */,
 				829A79FDE433B0EBF179E177 /* PushwooshPluginEventTests.mm in Sources */,
 				4D9013C48E9F7E8D677BB3AA /* PushwooshPluginInitTests.mm in Sources */,
+				2CD2A03DECFBBD366ACB6B28 /* PWPluginInboxPresenterTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -904,12 +920,17 @@
 			repositoryURL = "https://github.com/Pushwoosh/Pushwoosh-XCFramework.git";
 			requirement = {
 				kind = exactVersion;
-				version = 7.2.10;
+				version = 7.3.2;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		0BE4B08E1F6C6F2DFC9EE6FB /* PushwooshInboxKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 73E77F529C655F8D803F7C39 /* XCRemoteSwiftPackageReference "Pushwoosh-XCFramework" */;
+			productName = PushwooshInboxKit;
+		};
 		1A09FF8441F46E883EEA883B /* PushwooshBridge */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 73E77F529C655F8D803F7C39 /* XCRemoteSwiftPackageReference "Pushwoosh-XCFramework" */;
@@ -930,6 +951,11 @@
 			package = 73E77F529C655F8D803F7C39 /* XCRemoteSwiftPackageReference "Pushwoosh-XCFramework" */;
 			productName = PushwooshFramework;
 		};
+		801351731221F03856119CE0 /* PushwooshInboxKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 73E77F529C655F8D803F7C39 /* XCRemoteSwiftPackageReference "Pushwoosh-XCFramework" */;
+			productName = PushwooshInboxKit;
+		};
 		8815385D20AF091F24E20F2C /* PushwooshCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 73E77F529C655F8D803F7C39 /* XCRemoteSwiftPackageReference "Pushwoosh-XCFramework" */;
@@ -944,6 +970,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 73E77F529C655F8D803F7C39 /* XCRemoteSwiftPackageReference "Pushwoosh-XCFramework" */;
 			productName = PushwooshCore;
+		};
+		9C0024160865590F26A794FD /* PushwooshInboxKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 73E77F529C655F8D803F7C39 /* XCRemoteSwiftPackageReference "Pushwoosh-XCFramework" */;
+			productName = PushwooshInboxKit;
+		};
+		A9037B62F6A337C3340A5F1D /* PushwooshInApp */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 73E77F529C655F8D803F7C39 /* XCRemoteSwiftPackageReference "Pushwoosh-XCFramework" */;
+			productName = PushwooshInApp;
 		};
 		BD6AEABFC187A33866A2C39E /* PushwooshBridge */ = {
 			isa = XCSwiftPackageProductDependency;

@@ -55,8 +55,20 @@ cd ios && pod install
 ```
 
 That is the whole iOS setup for the app target. The native Pushwoosh SDK comes from the CocoaPods trunk pods
-`PushwooshXCFramework` and `PushwooshInboxUIXCFramework`, the same way as in 7.0.x, so upgrading the
-plugin needs nothing but `pod install` either.
+`PushwooshXCFramework` and its `PushwooshInboxKit` subspec, so upgrading the plugin needs nothing but
+`pod install`. The plugin requires iOS 15 or newer.
+
+**Breaking changes when upgrading from an earlier plugin version.**
+
+- The plugin requires iOS 15 or newer. If your app targets a lower version (the default of some React
+  Native versions, for example 13.4 in the 0.74 and 0.75 templates), raise `platform :ios` in the
+  Podfile and the iOS deployment target of the app to 15.0, or `pod install` fails.
+- If you added `PushwooshInboxBundle.bundle` to the Xcode project by hand (the old Message Inbox
+  instructions), remove that reference: the Inbox no longer uses it, and the script
+  `add_inbox_ios_resources.js` no longer exists.
+- On the trunk pods, an app extension whose target uses `pod 'PushwooshXCFramework'` must also take
+  `pod 'PushwooshXCFramework/PushwooshInboxKit'`, see
+  [Notification Service Extension](#notification-service-extension).
 
 **CocoaPods trunk becomes read-only on December 2, 2026.** From then on the native SDK gets no
 updates through pods: the plugin keeps building on the last version published there, and new native
@@ -100,15 +112,16 @@ stays at the last version published to trunk.
    `pushwoosh_spm_post_install(installer, extra_targets: ['NotificationService'])`. The same goes for
    any other target that references the SDK's classes directly, such as a unit-test bundle that
    mocks them.
-3. Remove every `pod 'PushwooshXCFramework'` and `pod 'PushwooshInboxUIXCFramework'` line from the
-   Podfile, in all targets. A trunk pod next to the package puts a second copy of the native SDK
+3. Remove every `pod 'PushwooshXCFramework'` line (and any `pod 'PushwooshXCFramework/...'` subspec line)
+   from the Podfile, in all targets. A trunk pod next to the package puts a second copy of the native SDK
    into the app: `pod install` warns about it, and the build fails with
    `Multiple commands produce .../PushwooshFramework.framework`.
 4. Run `pod install` and build. The December warning is gone, and `Podfile.lock` no longer lists
    `PushwooshXCFramework`.
 
 The helper adds the package, at the version the plugin pins, and its `PushwooshFramework`,
-`PushwooshCore` and `PushwooshBridge` products to every app target that links the plugin. Running
+`PushwooshCore`, `PushwooshBridge` and `PushwooshInboxKit` products to every app target that links the
+plugin. With `in_app: true` it also adds `PushwooshInApp`, to the app targets only. Running
 `pod install` again changes nothing, and on React Native below 0.75 the helper does nothing at all.
 Both static (the default) and dynamic (`USE_FRAMEWORKS=dynamic`) linking work.
 
@@ -128,10 +141,15 @@ turn on `ios.useSwiftPackage` of the Pushwoosh Expo config plugin (`pushwoosh-ex
 [iOS: Swift package](https://github.com/Pushwoosh/pushwoosh-expo-plugin#ios-swift-package). A project
 that keeps the generated `ios/` directory checked in can edit its Podfile as above instead.
 
-**Message Inbox UI.** On the package, `presentInboxUI()` runs on a framework that ships inside the
-plugin: the trunk 7.0.42 build of the Inbox UI without its Mac Catalyst slice, which npm cannot pack
-(it is a symlink) and the plugin does not build for anyway. On the trunk pods it comes from
-`PushwooshInboxUIXCFramework` 7.0.42, as before.
+**Message Inbox UI.** On iOS `presentInboxUI()` shows the Inbox screen of the native SDK (InboxKit),
+on the package and on the trunk pods alike, see [Message Inbox](#4-message-inbox).
+
+**In-App messages (optional).** The In-App module is not linked by default. To add it, pass
+`in_app: true` to the helper:
+`pushwoosh_spm_post_install(installer, in_app: true)` (it works together with `extra_targets`). It is
+linked into the app targets only, not into extensions. Remove the flag and run `pod install` to take it
+out again. In-App on iOS is available only through the Swift package (React Native 0.75+ with the
+helper); CocoaPods is not supported.
 
 #### Notification Service Extension
 
@@ -145,7 +163,10 @@ The extension runs as a separate process and does not see the application code p
 Without the application code the extension sends no delivery event, and with older iOS SDK versions every notification is shown only after about 30 seconds, when the extension times out.
 
 On the trunk pods the extension takes the SDK through a `pod 'PushwooshXCFramework'` line in its
-Podfile target. After [moving to the Swift package](#moving-to-the-swift-package) it takes the same
+Podfile target. That target must also contain `pod 'PushwooshXCFramework/PushwooshInboxKit'`: the
+plugin takes the Inbox through that subspec, and when the subspec sets differ CocoaPods builds two
+variants of the framework and the build fails with `Multiple commands produce ...
+PushwooshFramework.framework`. After [moving to the Swift package](#moving-to-the-swift-package) it takes the same
 package instead: pass its target name to the helper,
 `pushwoosh_spm_post_install(installer, extra_targets: ['NotificationService'])`, or add the package
 to that target in Xcode. Its version has to match the plugin's, otherwise the package resolution
@@ -310,7 +331,7 @@ Pushwoosh.postEvent("purchase_complete", {
 
 ```javascript
 import Pushwoosh from 'pushwoosh-react-native-plugin';
-import { processColor, Image } from 'react-native';
+import { processColor, Image, DeviceEventEmitter } from 'react-native';
 
 // Open inbox UI with custom styling
 Pushwoosh.presentInboxUI({
@@ -321,6 +342,15 @@ Pushwoosh.presentInboxUI({
     descriptionColor: processColor('#666666'),
     listEmptyMessage: "No messages yet"
 });
+
+// iOS only: an extra style key and the tap event
+Pushwoosh.presentInboxUI({ barTitle: "Messages", handleMessageTap: true });
+DeviceEventEmitter.addListener('inboxMessageTap', (message) => {
+    console.log("Tapped: " + message.title, message.tappedButton);
+});
+
+// Inbox tabs configured on the server, without "All"
+Pushwoosh.getTabs().then((tabs) => tabs.forEach((t) => console.log(t.id + ": " + t.title)));
 
 // Or load messages programmatically
 Pushwoosh.loadMessages(
@@ -336,6 +366,38 @@ Pushwoosh.unreadMessagesCount((count) => {
     console.log("Unread messages: " + count);
 });
 ```
+
+On iOS the Inbox is a native InboxKit screen (iOS 15 or newer): the title comes from `barTitle`
+("Inbox" if not set), the system close button sits on the right, and a second `presentInboxUI()` call
+while the Inbox is shown is ignored. Colors are numbers from `processColor`, images are
+`Image.resolveAssetSource(...)` objects. A key that is not set keeps the default.
+
+| Style keys | iOS | Android |
+|---|---|---|
+| `dateFormat`, `listEmptyMessage`, `listErrorMessage`, `accentColor`, `backgroundColor`, `titleColor`, `descriptionColor`, `dateColor`, `defaultImageIcon`, `barBackgroundColor`, `barAccentColor`, `barTextColor` | yes (`defaultImageIcon` is the card image placeholder) | yes |
+| `defaultTextColor` | yes (iOS only: the title and description color when `titleColor` / `descriptionColor` are not set) | not supported |
+| `highlightColor`, `dividerColor`, `listEmptyImage`, `listErrorImage` | not supported on iOS | yes |
+| `unreadImage` | not supported on iOS | not supported |
+| `readTitleColor`, `readDescriptionColor`, `readDateColor` | ignored (Android only) | yes |
+| `swipeToDeleteEnabled`, `automaticReadOnDisplay`, `automaticReadOnDisappear`, `enableDarkTheme`, `pinningEnabled`, `pinIndicatorVisible`, `pinIndicatorColor`, `pinIndicatorImage`, `inlineButtonsEnabled`, `buttonTextColor`, `buttonBackgroundColor`, `buttonFontSize`, `buttonCornerRadius`, `handleMessageTap`, `barTitle` | yes (iOS only) | not supported |
+
+- **Dark theme (iOS).** With no style the Inbox follows the system theme. Any of the card colors
+  `backgroundColor`, `titleColor`, `descriptionColor`, `dateColor`, `defaultTextColor` without
+  `enableDarkTheme` keeps the Inbox light. `enableDarkTheme` set to `true` or `false` always wins.
+  With a dark `backgroundColor` also set a light `barTextColor` or a light `barBackgroundColor`,
+  otherwise the Inbox title is not visible.
+- **Read state (iOS).** Messages that are shown are marked as read: `automaticReadOnDisplay` is on by
+  default.
+- **Taps (iOS).** `handleMessageTap: true` makes the SDK skip its own action for a tap on a card or on a
+  button. The `inboxMessageTap` event is sent for every card and button tap regardless of the flag. Its payload is the message as `loadMessages`
+  returns it, plus `tappedButton` (`{ title, action, url?, payload? }`, `action` is `openURL`,
+  `dismiss`, `markRead` or `custom`) when a button was tapped. With `handleMessageTap: true` a tap on a
+  card or on any of its buttons still marks the message as read, and the event still comes. A tap on a
+  video preview plays the video and sends no event when the message has no link or rich media of its
+  own; on a message with a link or rich media it is a tap on the card: the event is sent and
+  `handleMessageTap` applies.
+- **Tabs.** `getTabs()` returns a Promise of `{ id, title }` objects in server order, without the "All"
+  tab, and `[]` when there are none. On iOS the tabs come with the Swift package (native iOS SDK 7.3 or newer); with the CocoaPods trunk pods (native iOS SDK 7.2.8) iOS returns an empty array. Tabs reflect the last Inbox load.
 
 ### 5. Multi-channel Communication
 
@@ -418,6 +480,7 @@ Pushwoosh.init({
 | Method | Description |
 |--------|-------------|
 | `presentInboxUI(style?)` | Open inbox UI with optional style customization |
+| `getTabs()` | Promise of the Inbox tabs, `{ id, title }`, without "All" |
 | `loadMessages(success, fail?)` | Load inbox messages programmatically |
 | `unreadMessagesCount(callback)` | Get unread message count |
 | `messagesCount(callback)` | Get total message count |
@@ -460,6 +523,7 @@ Pushwoosh.init({
 |-------|-------------|
 | `pushOpened` | Fired when a notification is opened by the user |
 | `pushReceived` | Fired when a notification is received |
+| `inboxMessageTap` | (iOS) Fired when the user taps an Inbox card or one of its buttons (a video preview counts as a card tap only on a message with a link or rich media; otherwise it plays the video); payload is the message plus an optional `tappedButton` |
 
 ## Support
 

@@ -1,6 +1,6 @@
 {
   "name": "pushwoosh-react-native-plugin",
-  "version": "7.0.6",
+  "version": "7.0.7",
   "description": "This plugin allows you to send and receive push notifications. Powered by Pushwoosh (www.pushwoosh.com).",
   "main": "index.js",
   "types": "index.d.ts",
@@ -34,8 +34,7 @@
     },
     "ios": {
       "podspecName": "pushwoosh-react-native-plugin",
-      "podspecPath": "./pushwoosh-react-native-plugin.podspec",
-      "assets" : [ "./src/ios/PushwooshInboxBundle.bundle" ]
+      "podspecPath": "./pushwoosh-react-native-plugin.podspec"
     }
   }
 }

@@ -31,4 +31,28 @@ describe('TypeScript definitions', () => {
     const source = fs.readFileSync(path.join(ROOT, 'index.d.ts'), 'utf8');
     expect(source).toMatch(/RichMediaStyle:\s*\{\s*MODAL:\s*number;\s*LEGACY:\s*number;?\s*\}/);
   });
+
+  it('type the InboxKit style keys and the inboxMessageTap payload', () => {
+    const source = fs.readFileSync(path.join(ROOT, 'index.d.ts'), 'utf8');
+    const keys = [
+      'swipeToDeleteEnabled',
+      'automaticReadOnDisplay',
+      'automaticReadOnDisappear',
+      'enableDarkTheme',
+      'pinningEnabled',
+      'pinIndicatorVisible',
+      'pinIndicatorColor',
+      'pinIndicatorImage',
+      'inlineButtonsEnabled',
+      'buttonTextColor',
+      'buttonBackgroundColor',
+      'buttonFontSize',
+      'buttonCornerRadius',
+      'handleMessageTap',
+      'barTitle',
+    ];
+    keys.forEach(key => expect(source).toMatch(new RegExp(`\\b${key}\\?:`)));
+    expect(source).toMatch(/InboxMessageTapEvent\s*=/);
+    expect(source).toMatch(/tappedButton\?:/);
+  });
 });

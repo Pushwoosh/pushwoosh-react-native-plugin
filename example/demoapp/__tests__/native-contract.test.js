@@ -19,6 +19,9 @@ const IOS_INHERITED = ['addListener', 'removeListeners'];
 // Legacy method kept on both platforms for apps that still call it; not part of the spec on purpose.
 const NATIVE_EXTRAS = ['onPushReceived'];
 
+// A Promise-returning method gets `resolve` and `reject` blocks (iOS) / one Promise parameter (Java) after its own params.
+const isPromise = method => method.typeAnnotation.returnTypeAnnotation.type === 'PromiseTypeAnnotation';
+
 const specMethods = () => combineSchemas([SPEC_PATH], 'RNPushwooshSpec').modules.NativePushwoosh.spec.methods;
 
 // RCT_EXPORT_METHOD(name:(T)arg label:(T)arg ...) -> { name, labels: [label, ...] }
@@ -67,7 +70,8 @@ describe('spec versus native implementations', () => {
       .forEach(method => {
         const exported = ios.get(method.name);
         expect(exported).toBeDefined();
-        const labels = method.typeAnnotation.params.slice(1).map(p => p.name);
+        const names = method.typeAnnotation.params.map(p => p.name);
+        const labels = (isPromise(method) ? [...names, 'resolve', 'reject'] : names).slice(1);
         expect(exported.labels).toEqual(labels);
       });
   });
@@ -77,7 +81,7 @@ describe('spec versus native implementations', () => {
     specMethods().forEach(method => {
       const exported = java.get(method.name);
       expect(exported).toBeDefined();
-      expect(exported.paramCount).toBe(method.typeAnnotation.params.length);
+      expect(exported.paramCount).toBe(method.typeAnnotation.params.length + (isPromise(method) ? 1 : 0));
     });
   });
 

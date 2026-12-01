@@ -11,20 +11,6 @@ declare module 'pushwoosh-react-native-plugin' {
 
   type PushwooshTags = Record<string, string | number | string[] | number[] | boolean>
 
-  type InboxNotification = {
-    code: string;
-    title?: string;
-    message?: string;
-    imageUrl?: string;
-    sendDate?: string;
-    type?: number;
-    bannerUrl?: string;
-    customData?: Object;
-    isRead?: boolean;
-    actionParams?: Object;
-    isActionPerformed?: boolean;
-  }
-
   interface Pushwoosh {
     //general interaction with Pushwoosh
     setReverseProxy(url: string, headers?: Record<string, string>): void;
@@ -72,11 +58,12 @@ declare module 'pushwoosh-react-native-plugin' {
     setLanguage(language: string): void;
 
     //Inbox API
-    presentInboxUI(style?: Object): void;
+    presentInboxUI(style?: Pushwoosh.InboxStyle | Object): void;
     messagesWithNoActionPerformedCount(callback: (result: number) => void): void;
     unreadMessagesCount(callback: (result: number) => void): void;
     messagesCount(callback: (result: number) => void): void;
-    loadMessages(success: (notifications: InboxNotification[]) => void, fail?: (error: Error) => void): void;
+    loadMessages(success: (notifications: Pushwoosh.InboxNotification[]) => void, fail?: (error: Error) => void): void;
+    getTabs(): Promise<Pushwoosh.InboxTab[]>;
     readMessage(id: string): void;
     readMessages(ids: string[]): void;
     deleteMessage(id: string): void;
@@ -94,5 +81,79 @@ declare module 'pushwoosh-react-native-plugin' {
   }
 
   const Pushwoosh: Pushwoosh;
+
+  namespace Pushwoosh {
+    export type InboxTab = {
+      id: string;
+      title: string;
+    };
+
+    export type InboxStyle = {
+      dateFormat?: string;
+      defaultImageIcon?: Object;
+      unreadImage?: Object;
+      listErrorImage?: Object;
+      listEmptyImage?: Object;
+      listErrorMessage?: string;
+      listEmptyMessage?: string;
+      defaultTextColor?: number;
+      accentColor?: number;
+      backgroundColor?: number;
+      highlightColor?: number;
+      titleColor?: number;
+      readTitleColor?: number;
+      descriptionColor?: number;
+      readDescriptionColor?: number;
+      dateColor?: number;
+      readDateColor?: number;
+      dividerColor?: number;
+      barBackgroundColor?: number;
+      barAccentColor?: number;
+      barTextColor?: number;
+      // iOS only
+      swipeToDeleteEnabled?: boolean;
+      automaticReadOnDisplay?: boolean;
+      automaticReadOnDisappear?: boolean;
+      enableDarkTheme?: boolean;
+      pinningEnabled?: boolean;
+      pinIndicatorVisible?: boolean;
+      pinIndicatorColor?: number;
+      pinIndicatorImage?: Object;
+      inlineButtonsEnabled?: boolean;
+      buttonTextColor?: number;
+      buttonBackgroundColor?: number;
+      buttonFontSize?: number;
+      buttonCornerRadius?: number;
+      handleMessageTap?: boolean;
+      barTitle?: string;
+      [key: string]: unknown;
+    };
+
+    export type InboxNotification = {
+      code: string;
+      title?: string;
+      message?: string;
+      imageUrl?: string;
+      sendDate?: string;
+      type?: number;
+      bannerUrl?: string;
+      customData?: Object;
+      isRead?: boolean;
+      actionParams?: Object;
+      isActionPerformed?: boolean;
+    }
+
+    export type InboxTappedButton = {
+      title: string;
+      action: 'openURL' | 'dismiss' | 'markRead' | 'custom';
+      url?: string;
+      payload?: Record<string, unknown>;
+    };
+
+    // Payload of the iOS-only "inboxMessageTap" DeviceEventEmitter event.
+    export type InboxMessageTapEvent = InboxNotification & {
+      tappedButton?: InboxTappedButton;
+    };
+  }
   export = Pushwoosh;
 }

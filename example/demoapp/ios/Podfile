@@ -49,6 +49,6 @@ target 'demoapp' do
       :mac_catalyst_enabled => false,
       # :ccache_enabled => true
     )
-    pushwoosh_spm_post_install(installer, extra_targets: ['NotificationService', 'PushwooshPluginTests'])
+    pushwoosh_spm_post_install(installer, extra_targets: ['NotificationService', 'PushwooshPluginTests'], in_app: true)
   end
 end

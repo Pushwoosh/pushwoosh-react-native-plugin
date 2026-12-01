@@ -197,6 +197,12 @@
  *
  * - "pushOpened" - Fired when a notification is opened by the user.
  * - "pushReceived" - Fired when a notification is received.
+ * - "inboxMessageTap" - (iOS only) Fired when the user taps an Inbox card or one of its buttons. The payload is
+ *   the message as returned by loadMessages (type, imageUrl, code, title, message, sendDate, isRead,
+ *   isActionPerformed, customData) plus an optional tappedButton { title, action ('openURL' | 'dismiss' |
+ *   'markRead' | 'custom'), url?, payload? } when a button was tapped. Sent regardless of handleMessageTap.
+ *   A tap on a video preview plays the video and sends no event when the message has no link or rich media
+ *   of its own; on a message with a link or rich media it is a card tap and sends the event.
  *
  * @module pushwoosh-react-native-plugin
  */
@@ -732,21 +738,23 @@ class PushNotification {
 	//Function: presentInboxUI
 	//[android, ios] Opens Inbox screen.
 	//
-	// Supported style keys:
+	// Supported style keys. Colors are numbers from processColor, images are Image.resolveAssetSource(...) objects.
+	// A key that is not set (or has a value of the wrong type) keeps the default of the platform.
 	//
 	// Customizes the date formatting
 	// "dateFormat"
 	//
-	// The default icon in the cell next to the message; if not specified, the app icon is used
+	// The default icon in the cell next to the message; if not specified, the app icon is used.
+	// On iOS: the placeholder of a card image while it loads or when it fails
 	// "defaultImageIcon"
 	//
-	// The appearance of the unread messages mark (iOS only)
+	// The appearance of the unread messages mark (not supported on iOS or Android)
 	// "unreadImage"
 	//
-	// The image which is displayed if an error occurs and the list of inbox messages is empty
+	// The image which is displayed if an error occurs and the list of inbox messages is empty (not supported on iOS)
 	// "listErrorImage"
 	//
-	// The image which is displayed if the list of inbox messages is empty
+	// The image which is displayed if the list of inbox messages is empty (not supported on iOS)
 	// "listEmptyImage"
 	//
 	// The error text which is displayed when an error occurs; cannot be localized
@@ -755,16 +763,16 @@ class PushNotification {
 	// The text which is displayed if the list of inbox messages is empty; cannot be localized
 	// "listEmptyMessage"
 	//
-	// The default text color (iOS only)
+	// The default text color (iOS only): the title and description color when titleColor / descriptionColor are not set
 	// "defaultTextColor"
 	//
-	// The accent color
+	// The accent color. On iOS: the unread dot and the selected tab
 	// "accentColor"
 	//
 	// The default background color
 	// "backgroundColor"
 	//
-	// The default selection color
+	// The default selection color (not supported on iOS)
 	// "highlightColor"
 	//
 	// The color of message titles
@@ -785,8 +793,42 @@ class PushNotification {
 	// The color of message dates if message was readed (Android only)
 	// "readDateColor"
 	//
-	// The color of the separator
+	// The color of the separator (not supported on iOS)
 	// "dividerColor"
+	//
+	// The background, the accent and the text color of the navigation bar
+	// "barBackgroundColor", "barAccentColor", "barTextColor"
+	//
+	// Keys below are iOS only; an unset key keeps the InboxKit default.
+	//
+	// Swipe a card to delete it (boolean)
+	// "swipeToDeleteEnabled"
+	//
+	// Mark a message read when it is shown / when it leaves the screen (boolean)
+	// "automaticReadOnDisplay", "automaticReadOnDisappear"
+	//
+	// Lets the Inbox follow the dark theme of the device (boolean). Without it, any legacy card color
+	// (backgroundColor, titleColor, descriptionColor, dateColor, defaultTextColor) keeps the Inbox light
+	// "enableDarkTheme"
+	//
+	// Pinned messages: pinning on/off (boolean), the pin indicator visibility (boolean),
+	// its color and its image
+	// "pinningEnabled", "pinIndicatorVisible", "pinIndicatorColor", "pinIndicatorImage"
+	//
+	// Shows the buttons of a message right on its card (boolean)
+	// "inlineButtonsEnabled"
+	//
+	// The text color, the background color, the font size and the corner radius of the card buttons
+	// "buttonTextColor", "buttonBackgroundColor", "buttonFontSize", "buttonCornerRadius"
+	//
+	// When true, the SDK does not act on a card or button tap; the inboxMessageTap event is sent for every
+	// card and button tap regardless. A card or button tap still marks the message as read. A tap on a video
+	// preview plays the video and sends no event when the message has no link or rich media of its own;
+	// on a message with a link or rich media it is a card tap (boolean)
+	// "handleMessageTap"
+	//
+	// The title of the Inbox screen (string); "Inbox" if not set
+	// "barTitle"
 	//
 	//Example:
 	//(start code)
@@ -831,6 +873,10 @@ class PushNotification {
 			fail = function() {};
 		}
 		PushwooshModule.loadMessages(success, fail);
+	}
+
+	getTabs() {
+		return PushwooshModule.getTabs();
 	}
 
 	readMessage(id: string) {

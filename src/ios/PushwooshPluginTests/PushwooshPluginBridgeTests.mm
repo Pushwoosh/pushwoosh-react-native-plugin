@@ -8,10 +8,22 @@
 
 #import "PWPluginTestCase.h"
 
-#import <React/RCTConvert.h>
-#import <PushwooshInboxUI/PushwooshInboxUI.h>
-
 typedef void (^PWCompletion)(NSError *error);
+
+@interface PWFakeInboxTab : NSObject
+@property (nonatomic, copy, nullable) NSString *identifier;
+@property (nonatomic, copy, nullable) NSString *title;
+@end
+
+@implementation PWFakeInboxTab
+@end
+
+@interface PWFakeInboxTabs : NSObject
+@property (nonatomic, copy, nullable) NSArray *tabs;
+@end
+
+@implementation PWFakeInboxTabs
+@end
 
 @interface PushwooshPluginBridgeTests : PWPluginTestCase
 @end
@@ -208,32 +220,60 @@ typedef void (^PWCompletion)(NSError *error);
     XCTAssertEqualObjects(_successes, @[]);
 }
 
-// Verifies that the style keys the JS API documents land on the matching PWIInboxStyle
-// properties; a renamed key would silently leave the inbox unstyled.
-- (void)testInboxStyleAppliesJsKeys {
-    NSDictionary *styleDictionary = @{
-        @"listEmptyMessage" : @"Nothing here yet",
-        @"listErrorMessage" : @"Could not load",
-        @"accentColor" : @(0xFF112233),
-        @"barTextColor" : @(0xFF445566),
-        @"dateFormat" : @"dd.MM.yyyy"
-    };
+// Verifies that a tap in the Inbox reaches JS as inboxMessageTap with the loadMessages fields and the tapped button.
+- (void)testInboxMessageTapSendsTheMessageAndTheButton {
+    [self.plugin emitInboxMessageTap:[self inboxMessageWithCode:@"m-1"] tappedButton:@{ @"title" : @"Go", @"action" : @"dismiss" }];
 
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Warc-performSelector-leaks"
-    PWIInboxStyle *style = [self.plugin performSelector:NSSelectorFromString(@"inboxStyleForDictionary:") withObject:styleDictionary];
-#pragma clang diagnostic pop
+    NSArray<NSDictionary *> *bodies = [self jsEventBodiesNamed:@"inboxMessageTap"];
+    XCTAssertEqual(bodies.count, 1u);
+    XCTAssertEqualObjects(bodies[0][@"code"], @"m-1");
+    XCTAssertEqualObjects(bodies[0][@"type"], @(PWInboxMessageTypeURL));
+    XCTAssertEqualObjects(bodies[0][@"customData"], @"{\"promo\":42}");
+    XCTAssertEqualObjects(bodies[0][@"tappedButton"], (@{ @"title" : @"Go", @"action" : @"dismiss" }));
+}
 
-    XCTAssertEqualObjects(style.listEmptyMessage, @"Nothing here yet");
-    XCTAssertEqualObjects(style.listErrorMessage, @"Could not load");
-    XCTAssertEqualObjects(style.accentColor, [RCTConvert UIColor:@(0xFF112233)]);
-    XCTAssertEqualObjects(style.barTextColor, [RCTConvert UIColor:@(0xFF445566)]);
-    // A fixed instant rather than one built from the runner's calendar, and the formatter is
-    // pinned to the same zone the production block uses by default.
-    NSDate *date = [NSDate dateWithTimeIntervalSince1970:1789000000];
-    NSDateFormatter *expected = [NSDateFormatter new];
-    expected.dateFormat = @"dd.MM.yyyy";
-    XCTAssertEqualObjects(style.dateFormatterBlock(date, nil), [expected stringFromDate:date]);
+// Verifies that a card tap carries no tappedButton key.
+- (void)testInboxCardTapHasNoTappedButton {
+    [self.plugin emitInboxMessageTap:[self inboxMessageWithCode:@"m-1"] tappedButton:nil];
+
+    NSArray<NSDictionary *> *bodies = [self jsEventBodiesNamed:@"inboxMessageTap"];
+    XCTAssertEqual(bodies.count, 1u);
+    XCTAssertEqualObjects(bodies[0][@"code"], @"m-1");
+    XCTAssertNil(bodies[0][@"tappedButton"]);
+}
+
+#pragma mark - Inbox tabs
+
+// Verifies that a native SDK without the tabs API (7.2.x) resolves getTabs() with an empty array.
+- (void)testGetTabsResolvesEmptyWithoutTheNativeTabsAPI {
+    __block id resolved = nil;
+    __block BOOL rejected = NO;
+    [self.plugin getTabs:^(id result) { resolved = result; }
+                  reject:^(NSString *code, NSString *message, NSError *error) { rejected = YES; }];
+
+    XCTAssertEqualObjects(resolved, @[]);
+    XCTAssertFalse(rejected);
+}
+
+// Verifies that native tabs reach JS as {id, title} in server order.
+- (void)testJsInboxTabsKeepsServerOrderAndRenamesIdentifier {
+    PWFakeInboxTab *b = [PWFakeInboxTab new];
+    b.identifier = @"b";
+    b.title = @"B";
+    PWFakeInboxTab *a = [PWFakeInboxTab new];
+    a.identifier = @"a";
+    a.title = @"A";
+    PWFakeInboxTabs *tabs = [PWFakeInboxTabs new];
+    tabs.tabs = @[ b, a ];
+
+    NSArray *expected = @[ @{ @"id" : @"b", @"title" : @"B" }, @{ @"id" : @"a", @"title" : @"A" } ];
+    XCTAssertEqualObjects([PushwooshPlugin jsInboxTabsFrom:tabs], expected);
+}
+
+// Verifies that a nil tabs object, and one without tabs, resolve as no tabs.
+- (void)testJsInboxTabsOfNilOrMissingTabsIsEmpty {
+    XCTAssertEqualObjects([PushwooshPlugin jsInboxTabsFrom:nil], @[]);
+    XCTAssertEqualObjects([PushwooshPlugin jsInboxTabsFrom:[PWFakeInboxTabs new]], @[]);
 }
 
 #pragma mark - Rich Media

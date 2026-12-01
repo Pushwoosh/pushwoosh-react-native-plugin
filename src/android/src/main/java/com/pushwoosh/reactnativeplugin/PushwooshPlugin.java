@@ -11,11 +11,13 @@ import androidx.annotation.Nullable;
 import com.facebook.react.bridge.Arguments;
 import com.facebook.react.bridge.Callback;
 import com.facebook.react.bridge.LifecycleEventListener;
+import com.facebook.react.bridge.Promise;
 import com.facebook.react.bridge.ReactApplicationContext;
 import com.facebook.react.bridge.ReactMethod;
 import com.facebook.react.bridge.ReadableArray;
 import com.facebook.react.bridge.ReadableMap;
 import com.facebook.react.bridge.WritableArray;
+import com.facebook.react.bridge.WritableMap;
 import com.pushwoosh.Pushwoosh;
 import com.pushwoosh.RegisterForPushNotificationsResultData;
 import com.pushwoosh.badge.PushwooshBadge;
@@ -30,6 +32,8 @@ import com.pushwoosh.function.Result;
 import com.pushwoosh.inapp.InAppManager;
 import com.pushwoosh.inbox.PushwooshInbox;
 import com.pushwoosh.inbox.data.InboxMessage;
+import com.pushwoosh.inbox.data.InboxTab;
+import com.pushwoosh.inbox.data.InboxTabs;
 import com.pushwoosh.inbox.exception.InboxMessagesException;
 import com.pushwoosh.inbox.ui.presentation.view.activity.InboxActivity;
 import com.pushwoosh.internal.platform.AndroidPlatformModule;
@@ -507,6 +511,25 @@ public class PushwooshPlugin extends PushwooshPluginSpec implements LifecycleEve
 				}
 			}
 		});
+	}
+
+	@ReactMethod
+	public void getTabs(Promise promise) {
+		try {
+			WritableArray result = Arguments.createArray();
+			InboxTabs inboxTabs = PushwooshInbox.getTabs();
+			if (inboxTabs != null && inboxTabs.getTabs() != null) {
+				for (InboxTab tab : inboxTabs.getTabs()) {
+					WritableMap map = Arguments.createMap();
+					map.putString("id", tab.getId());
+					map.putString("title", tab.getTitle());
+					result.pushMap(map);
+				}
+			}
+			promise.resolve(result);
+		} catch (Exception e) {
+			promise.reject("getTabs", e.getMessage(), e);
+		}
 	}
 
 	@ReactMethod

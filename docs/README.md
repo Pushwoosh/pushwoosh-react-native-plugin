@@ -39,35 +39,36 @@ DeviceEventEmitter.addListener('pushOpened', (e: Event) => {
 <th align="left" colspan="2"><strong>Functions</strong></th>
 </tr>
 <tr class="even"><td><a href="#init">init(config, success, fail)</a></td></tr>
-<tr class="even"><td><a href="#register">register(success, fail)</a></td></tr>
+<tr class="odd"><td><a href="#register">register(success, fail)</a></td></tr>
 <tr class="even"><td><a href="#unregister">unregister(success, fail)</a></td></tr>
-<tr class="even"><td><a href="#settags">setTags(tags, success, fail)</a></td></tr>
+<tr class="odd"><td><a href="#settags">setTags(tags, success, fail)</a></td></tr>
 <tr class="even"><td><a href="#gettags">getTags(success, fail)</a></td></tr>
-<tr class="even"><td><a href="#getpushtoken">getPushToken(success)</a></td></tr>
+<tr class="odd"><td><a href="#getpushtoken">getPushToken(success)</a></td></tr>
 <tr class="even"><td><a href="#gethwid">getHwid(success)</a></td></tr>
-<tr class="even"><td><a href="#setuserid">setUserId(userId, success, fail)</a></td></tr>
+<tr class="odd"><td><a href="#setuserid">setUserId(userId, success, fail)</a></td></tr>
 <tr class="even"><td><a href="#setemails">setEmails(emails, success, fail)</a></td></tr>
-<tr class="even"><td><a href="#setuseremails">setUserEmails(userId, emails, success, fail)</a></td></tr>
+<tr class="odd"><td><a href="#setuseremails">setUserEmails(userId, emails, success, fail)</a></td></tr>
 <tr class="even"><td><a href="#postevent">postEvent(event, attributes)</a></td></tr>
-<tr class="even"><td><a href="#setapplicationiconbadgenumber">setApplicationIconBadgeNumber(badgeNumber)</a></td></tr>
+<tr class="odd"><td><a href="#setapplicationiconbadgenumber">setApplicationIconBadgeNumber(badgeNumber)</a></td></tr>
 <tr class="even"><td><a href="#getapplicationiconbadgenumber">getApplicationIconBadgeNumber(callback)</a></td></tr>
-<tr class="even"><td><a href="#addtoapplicationiconbadgenumber">addToApplicationIconBadgeNumber(badgeNumber)</a></td></tr>
+<tr class="odd"><td><a href="#addtoapplicationiconbadgenumber">addToApplicationIconBadgeNumber(badgeNumber)</a></td></tr>
 <tr class="even"><td><a href="#setmultinotificationmode">setMultiNotificationMode(on)</a></td></tr>
-<tr class="even"><td><a href="#setlightscreenonnotification">setLightScreenOnNotification(on)</a></td></tr>
+<tr class="odd"><td><a href="#setlightscreenonnotification">setLightScreenOnNotification(on)</a></td></tr>
 <tr class="even"><td><a href="#setenableled">setEnableLED(on)</a></td></tr>
-<tr class="even"><td><a href="#setcolorled">setColorLED(color)</a></td></tr>
+<tr class="odd"><td><a href="#setcolorled">setColorLED(color)</a></td></tr>
 <tr class="even"><td><a href="#setsoundtype">setSoundType(type)</a></td></tr>
-<tr class="even"><td><a href="#setvibratetype">setVibrateType(type)</a></td></tr>
+<tr class="odd"><td><a href="#setvibratetype">setVibrateType(type)</a></td></tr>
 <tr class="even"><td><a href="#presentinboxui">presentInboxUI()</a></td></tr>
+<tr class="odd"><td><a href="#gettabs">getTabs()</a></td></tr>
 <tr class="even"><td><a href="#setcommunicationenabled">setCommunicationEnabled()</a></td></tr>
-<tr class="even"><td><a href="#enableHuaweiPushNotifications">enableHuaweiPushNotifications()</a></td></tr>
+<tr class="odd"><td><a href="#enableHuaweiPushNotifications">enableHuaweiPushNotifications()</a></td></tr>
 <tr class="even"><td><a href="#registersmsnumber">registerSMSNumber(phoneNumber)</a></td></tr>
-<tr class="even"><td><a href="#registerwhatsappnumber">registerWhatsappNumber(phoneNumber)</a></td></tr>
+<tr class="odd"><td><a href="#registerwhatsappnumber">registerWhatsappNumber(phoneNumber)</a></td></tr>
 <tr class="even"><td><a href="#setreverseproxy">setReverseProxy(url, headers)</a></td></tr>
 <tr>
 <th align="left" colspan="2"><strong>Events</strong></th>
 </tr>
-<tr class="even"><td><a href="#pushopened">pushOpened</a></td></tr>
+<tr class="odd"><td><a href="#pushopened">pushOpened</a></td></tr>
 <tr class="even"><td><a href="#pushreceived">pushReceived</a></td></tr>
 </tbody>
 </table>
@@ -509,14 +510,41 @@ Sets default vibration mode for incoming push notifications.
 ### presentInboxUI
 
 ```js
-presentInboxUI()
+presentInboxUI(style?: Object)
 ```
 
-Opens [Inbox](https://www.pushwoosh.com/docs/message-inbox) screen.
+**[android, ios]**  
+Opens [Inbox](https://www.pushwoosh.com/docs/message-inbox) screen. On iOS it is the InboxKit screen (iOS 15 or newer): the title comes from the `barTitle` style key ("Inbox" if not set), the system close button is on the right, and a second call while the Inbox is shown is ignored.
 
-Before using Message Inbox, please add node_modules/pushwoosh-react-native-plugin/src/ios/PushwooshInboxBundle.bundle to your project. Or, launch a script 'node node_modules/pushwoosh-react-native-plugin/scripts/add_inbox_ios_resources.js' to do it.
+Colors are numbers from `processColor`, images are `Image.resolveAssetSource(...)` objects. Keys that are not set keep the defaults.
 
+|Style key|Platform|
+|-|-|
+|`dateFormat`, `listEmptyMessage`, `listErrorMessage`, `accentColor`, `backgroundColor`, `titleColor`, `descriptionColor`, `dateColor`, `defaultImageIcon`, `barBackgroundColor`, `barAccentColor`, `barTextColor`|android, ios (`defaultImageIcon` is the card image placeholder on iOS)|
+|`defaultTextColor`|ios only (the title and description color when `titleColor` / `descriptionColor` are not set)|
+|`highlightColor`, `dividerColor`, `listEmptyImage`, `listErrorImage`|android; not supported on iOS|
+|`unreadImage`|not supported on iOS or Android|
+|`readTitleColor`, `readDescriptionColor`, `readDateColor`|android only|
+|`swipeToDeleteEnabled`, `automaticReadOnDisplay`, `automaticReadOnDisappear`, `enableDarkTheme`, `pinningEnabled`, `pinIndicatorVisible`, `pinIndicatorColor`, `pinIndicatorImage`, `inlineButtonsEnabled`, `buttonTextColor`, `buttonBackgroundColor`, `buttonFontSize`, `buttonCornerRadius`, `handleMessageTap`, `barTitle`|ios only|
 
+Dark theme on iOS: with no style the Inbox follows the system theme; any of `backgroundColor`, `titleColor`, `descriptionColor`, `dateColor`, `defaultTextColor` without `enableDarkTheme` keeps it light; `enableDarkTheme` set to `true` or `false` wins. With a dark `backgroundColor` also set a light `barTextColor` or a light `barBackgroundColor`, otherwise the Inbox title is not visible.
+
+Messages that are shown are marked as read on iOS (`automaticReadOnDisplay` is on by default). `handleMessageTap: true` makes the SDK skip its own action for a tap on a card or a button; the `inboxMessageTap` event is sent for every card and button tap regardless of the flag. With `handleMessageTap: true` a tap on a card or on any of its buttons still marks the message as read, and the event still comes. A tap on a video preview plays the video and sends no event when the message has no link or rich media of its own; on a message with a link or rich media it is a tap on the card: the event is sent and `handleMessageTap` applies.
+
+Breaking changes when upgrading from an earlier plugin version:
+
+- The plugin requires iOS 15 or newer. If your app targets a lower version (the default of some React Native versions, for example 13.4 in the 0.74 and 0.75 templates), raise `platform :ios` in the Podfile and the iOS deployment target of the app to 15.0, or `pod install` fails.
+- If you added `PushwooshInboxBundle.bundle` to the Xcode project by hand following the old instructions, remove that reference: it is no longer used, and the script `add_inbox_ios_resources.js` no longer exists.
+- On the trunk pods, an app extension whose target uses `pod 'PushwooshXCFramework'` must also take `pod 'PushwooshXCFramework/PushwooshInboxKit'`.
+
+### getTabs
+
+```js
+getTabs(): Promise<{ id: string, title: string }[]>
+```
+
+**[android, ios]**  
+Returns the Inbox tabs in server order, without the "All" tab, and `[]` when there are none. On iOS the tabs come with the Swift package (native iOS SDK 7.3 or newer); with the CocoaPods trunk pods (native iOS SDK 7.2.8) iOS returns an empty array. Tabs reflect the last Inbox load.
 
 ### setCommunicationEnabled
 
@@ -610,3 +638,14 @@ DeviceEventEmitter.addListener('pushOpened', (e: Event) => {
 ```
 **[android, ios]**  
 Push notification opened event is fired when user clicks on push notification.
+
+
+### inboxMessageTap
+
+```js
+DeviceEventEmitter.addListener('inboxMessageTap', (message) => {
+  console.warn("inboxMessageTap: " + JSON.stringify(message));
+});
+```
+**[ios]**  
+Fired when the user taps an Inbox card or one of its buttons. The payload is the message as `loadMessages` returns it (`type`, `imageUrl`, `code`, `title`, `message`, `sendDate`, `isRead`, `isActionPerformed`, `customData`) plus `tappedButton` (`title`, `action` (`openURL`, `dismiss`, `markRead` or `custom`), `url?`, `payload?`) when a button was tapped. It is sent regardless of `handleMessageTap`. A tap on a video preview plays the video and sends no event when the message has no link or rich media of its own; on a message with a link or rich media it is a card tap and sends the event.

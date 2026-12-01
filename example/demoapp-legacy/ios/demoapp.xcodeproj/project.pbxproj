@@ -18,6 +18,7 @@
 		44DC45062D4CEF8900627D82 /* PushwooshFramework.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 44DC45042D4CEF8900627D82 /* PushwooshFramework.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		4C0069C46A6567D1145C1B08 /* PushwooshPluginInitTests.mm in Sources */ = {isa = PBXBuildFile; fileRef = 901B1B853BEB3A205824BBBC /* PushwooshPluginInitTests.mm */; };
 		69E96686E02815989B13793F /* libPods-NotificationService.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 8F811DED066631C58FC185F8 /* libPods-NotificationService.a */; };
+		71867A7C4D6C42A5E8D71FED /* PWPluginInboxPresenterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC9DD50B66FCB4FC2D5E443E /* PWPluginInboxPresenterTests.swift */; };
 		7827E0DCD1349A41D3172684 /* PWPluginTestCase.mm in Sources */ = {isa = PBXBuildFile; fileRef = 10A532AB5F3B2652DC2406AE /* PWPluginTestCase.mm */; };
 		7B77724440658BAF6AD03EA3 /* libPods-PushwooshPluginTests.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 70B5FE326CFD16938FDD8B57 /* libPods-PushwooshPluginTests.a */; };
 		7E82AEF77281C93E4930A839 /* PushwooshPluginBridgeTests.mm in Sources */ = {isa = PBXBuildFile; fileRef = CFCE13B2C2394FC2ECCF3FC6 /* PushwooshPluginBridgeTests.mm */; };
@@ -104,6 +105,7 @@
 		BE42C5F8984B179825559828 /* Pods-demoapp.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-demoapp.debug.xcconfig"; path = "Target Support Files/Pods-demoapp/Pods-demoapp.debug.xcconfig"; sourceTree = "<group>"; };
 		BFE1E8A2156814967542E721 /* libPods-demoapp-demoappTests.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-demoapp-demoappTests.a"; sourceTree = BUILT_PRODUCTS_DIR; };
 		CFCE13B2C2394FC2ECCF3FC6 /* PushwooshPluginBridgeTests.mm */ = {isa = PBXFileReference; includeInIndex = 1; path = PushwooshPluginBridgeTests.mm; sourceTree = "<group>"; };
+		DC9DD50B66FCB4FC2D5E443E /* PWPluginInboxPresenterTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PWPluginInboxPresenterTests.swift; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
 		EF5C141A515615F4997D30C8 /* Pods-demoapp-demoappTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-demoapp-demoappTests.release.xcconfig"; path = "Target Support Files/Pods-demoapp-demoappTests/Pods-demoapp-demoappTests.release.xcconfig"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -220,6 +222,7 @@
 				CFCE13B2C2394FC2ECCF3FC6 /* PushwooshPluginBridgeTests.mm */,
 				32CCD2C5E7AC38FEF4CC7DC0 /* PushwooshPluginEventTests.mm */,
 				901B1B853BEB3A205824BBBC /* PushwooshPluginInitTests.mm */,
+				DC9DD50B66FCB4FC2D5E443E /* PWPluginInboxPresenterTests.swift */,
 			);
 			name = PushwooshPluginTests;
 			path = ../../../src/ios/PushwooshPluginTests;
@@ -526,6 +529,7 @@
 				7E82AEF77281C93E4930A839 /* PushwooshPluginBridgeTests.mm in Sources */,
 				D37D5146B62C51D65A984F23 /* PushwooshPluginEventTests.mm in Sources */,
 				4C0069C46A6567D1145C1B08 /* PushwooshPluginInitTests.mm in Sources */,
+				71867A7C4D6C42A5E8D71FED /* PWPluginInboxPresenterTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
