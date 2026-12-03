@@ -16,6 +16,7 @@ const SHARED_FILES = [
     'Actions.js',
     'Settings.js',
     'DeepLink.js',
+    'Inline.js',
     'deepLinkUrl.js',
     'eventLog.js',
     '__tests__/deepLink.test.js',

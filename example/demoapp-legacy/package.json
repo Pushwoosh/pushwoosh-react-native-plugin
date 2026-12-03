@@ -13,6 +13,7 @@
     "@expo/vector-icons": "^14.0.2",
     "@react-navigation/bottom-tabs": "^6.5.20",
     "@react-navigation/native": "^6.1.18",
+    "@react-navigation/native-stack": "^6.11.0",
     "pushwoosh-react-native-plugin": "file:../../",
     "react": "18.2.0",
     "react-native": "0.74.1",

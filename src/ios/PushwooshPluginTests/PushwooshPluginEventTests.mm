@@ -50,13 +50,13 @@
 }
 
 // Verifies that the module declares exactly the events JS subscribes to.
-- (void)testSupportedEventsArePushOpenedPushReceivedAndInboxMessageTap {
+- (void)testSupportedEventsAreThePushInboxAndInlineEvents {
     NSArray *events = [self.plugin supportedEvents];
 
-    XCTAssertEqual(events.count, 3);
-    XCTAssertTrue([events containsObject:@"pushOpened"]);
-    XCTAssertTrue([events containsObject:@"pushReceived"]);
-    XCTAssertTrue([events containsObject:@"inboxMessageTap"]);
+    NSArray *expected = @[ @"pushOpened", @"pushReceived", @"inboxMessageTap", @"inlineSlotUpdated", @"inlineSlotShown",
+                           @"inlineSlotClicked", @"inlineSlotDismissed" ];
+    XCTAssertEqualObjects([NSSet setWithArray:events], [NSSet setWithArray:expected]);
+    XCTAssertEqual(events.count, expected.count);
 }
 
 // Verifies that a push the SDK reports as received reaches JS as pushReceived with its payload.

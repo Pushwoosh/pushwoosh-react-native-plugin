@@ -63,6 +63,13 @@ const toggle = async (tree, value) => {
   });
 };
 
+// The first render loads React Native's components cold, which outlasts the 5 s test timeout on a busy CI runner.
+beforeAll(async () => {
+  const tree = await renderSettings(makeNative());
+  await ReactTestRenderer.act(() => tree.unmount());
+  delete global.__pushwooshNativeModule;
+}, 60000);
+
 afterEach(() => {
   delete global.__pushwooshNativeModule;
   jest.restoreAllMocks();

@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name             = "pushwoosh-react-native-plugin"
-  s.version          = "7.0.7"
+  s.version          = "7.0.8"
   s.summary          = "React Native Pushwoosh Push Notifications module"
   s.requires_arc = true
   s.author       = 'Pushwoosh'
@@ -25,7 +25,7 @@ Pod::Spec.new do |s|
   if spm_available && defined?(pushwoosh_spm_post_install)
     spm_dependency(s,
       url: 'https://github.com/Pushwoosh/Pushwoosh-XCFramework.git',
-      requirement: { 'kind' => 'exactVersion', 'version' => '7.3.2' },
+      requirement: { 'kind' => 'exactVersion', 'version' => '7.3.3' },
       products: ['PushwooshFramework', 'PushwooshCore', 'PushwooshBridge', 'PushwooshInboxKit'])
   else
     if spm_available && defined?(Pod::UI)

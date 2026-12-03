@@ -16,6 +16,7 @@ import com.facebook.react.bridge.ReactApplicationContext;
 import com.facebook.react.bridge.ReactMethod;
 import com.facebook.react.bridge.ReadableArray;
 import com.facebook.react.bridge.ReadableMap;
+import com.facebook.react.bridge.UiThreadUtil;
 import com.facebook.react.bridge.WritableArray;
 import com.facebook.react.bridge.WritableMap;
 import com.pushwoosh.Pushwoosh;
@@ -36,6 +37,11 @@ import com.pushwoosh.inbox.data.InboxTab;
 import com.pushwoosh.inbox.data.InboxTabs;
 import com.pushwoosh.inbox.exception.InboxMessagesException;
 import com.pushwoosh.inbox.ui.presentation.view.activity.InboxActivity;
+import com.pushwoosh.inline.PushwooshInline;
+import com.pushwoosh.inline.PushwooshInlineBanner;
+import com.pushwoosh.inline.PushwooshInlineColorScheme;
+import com.pushwoosh.inline.PushwooshInlineListener;
+import com.pushwoosh.inline.PushwooshInlineListenerAdapter;
 import com.pushwoosh.internal.platform.AndroidPlatformModule;
 import com.pushwoosh.internal.utils.PWLog;
 import com.pushwoosh.notification.PushwooshNotificationSettings;
@@ -64,6 +70,11 @@ public class PushwooshPlugin extends PushwooshPluginSpec implements LifecycleEve
 
 	private static final String PUSH_RECEIVED_EVENT = Pushwoosh.PUSH_RECEIVE_EVENT;
 	private static final String PUSH_RECEIVED_JS_EVENT = "pushReceived";
+
+	private static final String INLINE_SLOT_UPDATED_JS_EVENT = "inlineSlotUpdated";
+	private static final String INLINE_SLOT_SHOWN_JS_EVENT = "inlineSlotShown";
+	private static final String INLINE_SLOT_CLICKED_JS_EVENT = "inlineSlotClicked";
+	private static final String INLINE_SLOT_DISMISSED_JS_EVENT = "inlineSlotDismissed";
 
 	// Per bundle. The callbacks belong to the JS runtime that subscribed them and "JS has called
 	// init()" is true of that runtime alone, so this state goes away with the module React Native
@@ -101,6 +112,28 @@ public class PushwooshPlugin extends PushwooshPluginSpec implements LifecycleEve
 	private static PushwooshPlugin INSTANCE = null;
 
 	private InboxUiStyleManager inboxUiInboxUiStyleManager;
+
+	private final PushwooshInlineListener mInlineListener = new PushwooshInlineListenerAdapter() {
+		@Override
+		public void onSlotUpdated(@NonNull String slotId, @Nullable PushwooshInlineBanner banner) {
+			sendInlineEvent(INLINE_SLOT_UPDATED_JS_EVENT, slotId, banner, null);
+		}
+
+		@Override
+		public void onSlotShown(@NonNull String slotId, @NonNull PushwooshInlineBanner banner) {
+			sendInlineEvent(INLINE_SLOT_SHOWN_JS_EVENT, slotId, banner, null);
+		}
+
+		@Override
+		public void onSlotClicked(@NonNull String slotId, @NonNull PushwooshInlineBanner banner, @Nullable String elementId) {
+			sendInlineEvent(INLINE_SLOT_CLICKED_JS_EVENT, slotId, banner, elementId);
+		}
+
+		@Override
+		public void onSlotDismissed(@NonNull String slotId, @NonNull PushwooshInlineBanner banner) {
+			sendInlineEvent(INLINE_SLOT_DISMISSED_JS_EVENT, slotId, banner, null);
+		}
+	};
 
 	public PushwooshPlugin(ReactApplicationContext reactContext) {
 		super(reactContext);
@@ -144,6 +177,7 @@ public class PushwooshPlugin extends PushwooshPluginSpec implements LifecycleEve
 		}
 
 		Pushwoosh.getInstance().setAppId(appId);
+		PushwooshInline.setListener(mInlineListener);
 
 		synchronized (sStartPushLock) {
 			if (sReceivedPush != null && !sReceivedPush.sentAsEvent) {
@@ -557,6 +591,107 @@ public class PushwooshPlugin extends PushwooshPluginSpec implements LifecycleEve
 		PushwooshInbox.performAction(id);
 	}
 
+	///
+	/// Inline banners
+	///
+
+	@ReactMethod
+	public void requestInlineSlots(ReadableArray slotIds, Promise promise) {
+		PushwooshInline.requestSlots(ConversionUtil.messageCodesArrayToArrayList(slotIds), error -> {
+			if (error == null) {
+				promise.resolve(null);
+			} else {
+				promise.reject(String.valueOf(error.getCode()), error.getMessage(), error);
+			}
+		});
+	}
+
+	// On the UI thread: getBanner called from another thread blocks it until the UI thread answers.
+	@ReactMethod
+	public void getInlineBanner(String slotId, Promise promise) {
+		UiThreadUtil.runOnUiThread(() -> promise.resolve(inlineBannerToWritableMap(PushwooshInline.getBanner(slotId))));
+	}
+
+	@ReactMethod
+	public void trackInlineShown(String slotId, String bannerId, Promise promise) {
+		PushwooshInline.trackShown(slotId, bannerId);
+		promise.resolve(null);
+	}
+
+	@ReactMethod
+	public void trackInlineClick(String slotId, String bannerId, @Nullable String elementId, Promise promise) {
+		PushwooshInline.trackClick(slotId, bannerId, elementId);
+		promise.resolve(null);
+	}
+
+	@ReactMethod
+	public void dismissInlineBanner(String slotId, String bannerId, Promise promise) {
+		PushwooshInline.dismiss(slotId, bannerId);
+		promise.resolve(null);
+	}
+
+	@ReactMethod
+	public void setInlineColorScheme(String colorScheme, Promise promise) {
+		PushwooshInline.setColorScheme(inlineColorScheme(colorScheme));
+		promise.resolve(null);
+	}
+
+	@ReactMethod
+	public void getInlineColorScheme(Promise promise) {
+		promise.resolve(PushwooshInline.getColorScheme().name().toLowerCase(java.util.Locale.ROOT));
+	}
+
+	static PushwooshInlineColorScheme inlineColorScheme(@Nullable String name) {
+		if ("system".equals(name)) {
+			return PushwooshInlineColorScheme.SYSTEM;
+		}
+		if ("light".equals(name)) {
+			return PushwooshInlineColorScheme.LIGHT;
+		}
+		if ("dark".equals(name)) {
+			return PushwooshInlineColorScheme.DARK;
+		}
+		return PushwooshInlineColorScheme.APP;
+	}
+
+	// The same shape as iOS sends: expireDate in seconds since 1970.
+	@Nullable
+	static WritableMap inlineBannerToWritableMap(@Nullable PushwooshInlineBanner banner) {
+		if (banner == null) {
+			return null;
+		}
+		WritableMap map = Arguments.createMap();
+		map.putString("slotId", banner.getSlotId());
+		map.putString("bannerId", banner.getBannerId());
+		map.putInt("version", banner.getVersion());
+		map.putString("format", banner.getFormat());
+		map.putString("html", banner.getHtml());
+		WritableMap payload = Arguments.createMap();
+		for (Map.Entry<String, String> entry : banner.getPayload().entrySet()) {
+			payload.putString(entry.getKey(), entry.getValue());
+		}
+		map.putMap("payload", payload);
+		Long expireDate = banner.getExpireDate();
+		if (expireDate == null) {
+			map.putNull("expireDate");
+		} else {
+			map.putDouble("expireDate", expireDate);
+		}
+		map.putBoolean("isTest", banner.isTest());
+		return map;
+	}
+
+	private void sendInlineEvent(String event, String slotId, @Nullable PushwooshInlineBanner banner, @Nullable String elementId) {
+		if (!getReactApplicationContext().hasActiveReactInstance()) {
+			return;
+		}
+		WritableMap body = Arguments.createMap();
+		body.putString("slotId", slotId);
+		body.putMap("banner", inlineBannerToWritableMap(banner));
+		body.putString("elementId", elementId);
+		mEventDispatcher.sendJSEvent(getReactApplicationContext(), event, body);
+	}
+
 	@ReactMethod
 	public void isCommunicationEnabled(final Callback success){
 		success.invoke(Pushwoosh.getInstance().isServerCommunicationAllowed());
@@ -681,6 +816,11 @@ public class PushwooshPlugin extends PushwooshPluginSpec implements LifecycleEve
 			if (INSTANCE == this) {
 				INSTANCE = null;
 			}
+		}
+
+		// The SDK holds its inline listener strongly; a listener the app set since then stays.
+		if (PushwooshInline.getListener() == mInlineListener) {
+			PushwooshInline.setListener(null);
 		}
 	}
 

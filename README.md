@@ -32,6 +32,7 @@
 
 - **Push Notifications** — register, receive, and handle push notifications on iOS and Android
 - **In-App Messages** — trigger and display in-app messages based on events
+- **Inline In-App Banners** — In-App banners inside the app's own screens, drawn by the SDK or by the app
 - **Tags & Segmentation** — set and get user tags for targeted messaging
 - **User Identification** — associate devices with user IDs for cross-device tracking
 - **Message Inbox** — built-in UI for message inbox with customization options
@@ -144,12 +145,13 @@ that keeps the generated `ios/` directory checked in can edit its Podfile as abo
 **Message Inbox UI.** On iOS `presentInboxUI()` shows the Inbox screen of the native SDK (InboxKit),
 on the package and on the trunk pods alike, see [Message Inbox](#4-message-inbox).
 
-**In-App messages (optional).** The In-App module is not linked by default. To add it, pass
+**In-App messages and inline banners (optional).** The In-App module, which also carries the
+[inline banners](#7-inline-in-app-banners), is not linked by default. To add it, pass
 `in_app: true` to the helper:
 `pushwoosh_spm_post_install(installer, in_app: true)` (it works together with `extra_targets`). It is
 linked into the app targets only, not into extensions. Remove the flag and run `pod install` to take it
-out again. In-App on iOS is available only through the Swift package (React Native 0.75+ with the
-helper); CocoaPods is not supported.
+out again. In-App and inline banners on iOS are available only through the Swift package (React
+Native 0.75+ with the helper); CocoaPods is not supported.
 
 #### Notification Service Extension
 
@@ -194,6 +196,10 @@ The wizard will automatically add all required configuration.
    ```
 
 The Pushwoosh plugin already includes the `firebase-messaging` dependency, so you do not need to add it manually.
+
+The plugin also includes `pushwoosh-inapp-ui`, which draws the [inline banners](#7-inline-in-app-banners).
+It turns on Native In-App messages as well: Android now shows the Native In-App messages the server sends,
+which earlier versions of the plugin skipped with `module is not connected, skipping`.
 
 ### React Native versions and the New Architecture
 
@@ -425,6 +431,120 @@ Pushwoosh.init({
 });
 ```
 
+### 7. Inline In-App Banners
+
+Inline banners are In-App banners shown inside a screen of the app, in a slot set up in the Pushwoosh
+Control Panel. They come from their own entry point, `pushwoosh-react-native-plugin/inline`.
+
+**Setup.** Android needs nothing. On iOS inline banners are part of the In-App module: React Native 0.75+
+on the [Swift package](#moving-to-the-swift-package) with `pushwoosh_spm_post_install(installer, in_app: true)`.
+Without the module, and on the CocoaPods trunk pods (native iOS SDK 7.2.8, also React Native 0.74), the
+app builds and runs as before: the slot component stays empty at zero height and `requestSlots` rejects
+with code `0`.
+
+**Slot component.** The native SDK requests the slot's banner, draws it and reports its shows, clicks
+and dismissals by itself:
+
+```javascript
+import { ScrollView } from 'react-native';
+import { PushwooshInlineSlot } from 'pushwoosh-react-native-plugin/inline';
+
+const Home = () => (
+    <ScrollView>
+        <PushwooshInlineSlot slotId="home_top" />
+        {/* the rest of the screen */}
+    </ScrollView>
+);
+```
+
+The component takes the width its parent gives it and the height of the banner: it grows to the
+banner with an animation (none when the user turned on Reduce Motion), and an empty slot takes no space.
+It accepts the `View` props such as `style` and `testID`, but no children.
+
+A banner counts as shown when at least half of it stays on screen for 0.3 seconds. The SDK takes into
+account scroll views and `overflow: 'hidden'` views around the slot (a banner scrolled out of view is not
+counted), screens pushed over it by a native navigator (React Navigation native stack, bottom tabs) and a
+React Native `<Modal>`. It does not see views drawn by JavaScript over the slot: a `position: 'absolute'`
+view, a JavaScript bottom sheet or a transparent screen of a JavaScript navigator. A banner under them
+counts as shown.
+
+**Own rendering.** To draw a banner yourself, request the slot, read the banner as data and report what
+happened to it:
+
+```javascript
+import { PushwooshInline, PushwooshInlineError } from 'pushwoosh-react-native-plugin/inline';
+
+try {
+    await PushwooshInline.requestSlots(['home_top', 'cart']);
+} catch (error) {
+    if (error instanceof PushwooshInlineError && error.code === PushwooshInlineError.RATE_LIMITED) {
+        // the slots keep the banners they have
+    }
+}
+
+const banner = await PushwooshInline.banner('cart'); // null when the slot is empty
+if (banner) {
+    // draw banner.payload, then report it
+    PushwooshInline.trackShown(banner.slotId, banner.bannerId);
+    PushwooshInline.trackClick(banner.slotId, banner.bannerId, 'buy_button'); // elementId is optional
+    PushwooshInline.dismiss(banner.slotId, banner.bannerId);
+}
+```
+
+The request limits and display rules are those of the native SDKs; the plugin neither repeats nor
+bypasses them. A banner is the same object on iOS and Android:
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `slotId` | `string` | The slot the banner is in |
+| `bannerId` | `string` | The banner |
+| `version` | `number` | Grows every time the banner content changes |
+| `format` | `string` | `'native'` or `'html'` |
+| `html` | `string \| null` | The HTML document of an `'html'` banner |
+| `payload` | `Record<string, string>` | Campaign data set in the Control Panel; only string values are kept |
+| `expireDate` | `Date \| null` | When the banner stops being shown; `null` = never |
+| `isTest` | `boolean` | A draft sent to a test device; its events are not counted in campaign statistics |
+
+**Errors.** `requestSlots` rejects with a `PushwooshInlineError` whose `code` is the same on both platforms:
+
+| Code | Constant | Meaning |
+|------|----------|---------|
+| `0` | `OTHER` | Any other failure: no network, a server or HTTP error. On iOS also the In-App module not linked (`com.pushwoosh.module -1`) or a native SDK without inline banners (trunk pods). On iOS the message starts with the native error domain and code |
+| `1` | `INVALID_ARGUMENT` | No slot ids left after dropping empty ones and duplicates, or more than 10 slots in one request |
+| `2` | `ENDPOINT_UNAVAILABLE` | No inline banners endpoint can be resolved (a reverse proxy without the device API path) |
+| `3` | `RATE_LIMITED` | Too many manual requests: 5 per session, then one per 3 minutes |
+| `4` | `INVALID_RESPONSE` | The server answered without slots |
+| `5` | `OWNER_CHANGED` | A user change is not confirmed by the server yet, or the user or the app changed during the request |
+
+iOS errors of the `com.pushwoosh.inline` domain map to `1`-`5` one to one, Android `PushwooshInlineException`
+codes are `0`-`5`.
+
+**Events.** The slot events come for the slot component and for own rendering alike:
+
+```javascript
+const subscription = PushwooshInline.onSlotClicked(({ slotId, banner, elementId }) => {
+    console.log(`${slotId}: ${banner.bannerId} tapped at ${elementId ?? 'the banner'}`);
+});
+// later
+subscription.remove();
+```
+
+| Method | Fired when |
+|--------|------------|
+| `onSlotUpdated` | The slot changed: a new banner (`banner`) or the slot became empty (`banner` is `null`). A slot that was empty and stays empty after a request sends nothing, as in the native SDKs |
+| `onSlotShown` | The banner was counted as shown |
+| `onSlotClicked` | The user tapped the banner; `elementId` is the tapped element, `null` for the banner itself |
+| `onSlotDismissed` | The banner was closed |
+
+The plugin takes the native inline delegate (iOS) and listener (Android) in `Pushwoosh.init()`. An app
+that sets its own native inline delegate or listener replaces the plugin's, and the JavaScript events stop.
+
+**Theme.** `PushwooshInline.setColorScheme('app' | 'system' | 'light' | 'dark')` sets one theme for all
+slots, `getColorScheme()` reads it. The default `'app'` follows the theme of the app window, the one
+`Appearance.setColorScheme()` sets. A theme kept only in JavaScript (for example a React Navigation theme
+without `Appearance`) is not visible to the native SDK: pass `'light'` or `'dark'` then. `'system'`
+follows the phone setting.
+
 ## API Reference
 
 ### Initialization & Registration
@@ -474,6 +594,21 @@ Pushwoosh.init({
 | `postEvent(event, attributes?)` | Post event to trigger In-App Messages |
 | `setRichMediaType(type)` | Set Rich Media style (MODAL or LEGACY) |
 | `getRichMediaType(callback)` | Get current Rich Media style |
+
+### Inline In-App Banners
+
+From `pushwoosh-react-native-plugin/inline`, see [Inline In-App Banners](#7-inline-in-app-banners).
+
+| Member | Description |
+|--------|-------------|
+| `<PushwooshInlineSlot slotId />` | Slot component: the native SDK requests, draws and reports the banner |
+| `PushwooshInline.requestSlots(slotIds)` | Promise; requests the banners of up to 10 slots, rejects with `PushwooshInlineError` |
+| `PushwooshInline.banner(slotId)` | Promise of the slot's banner, `null` when it is empty |
+| `PushwooshInline.trackShown(slotId, bannerId)` | Report a show of a banner the app draws itself |
+| `PushwooshInline.trackClick(slotId, bannerId, elementId?)` | Report a click |
+| `PushwooshInline.dismiss(slotId, bannerId)` | Close the banner |
+| `PushwooshInline.setColorScheme(scheme)` / `getColorScheme()` | Theme of all slots: `'app'`, `'system'`, `'light'`, `'dark'` |
+| `PushwooshInline.onSlotUpdated/onSlotShown/onSlotClicked/onSlotDismissed(listener)` | Slot events; return a subscription with `remove()` |
 
 ### Message Inbox
 

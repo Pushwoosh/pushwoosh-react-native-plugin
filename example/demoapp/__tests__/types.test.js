@@ -19,6 +19,35 @@ const declaredMethods = () => {
   return new Set(Array.from(iface.matchAll(/^\s+([a-zA-Z]+)\(/gm), m => m[1]));
 };
 
+// Method names of an object literal / type literal block that starts at `head`.
+const blockMethods = (source, head) => {
+  const start = source.indexOf(head);
+  const block = source.slice(start, source.indexOf('\n};', start));
+  return new Set(Array.from(block.matchAll(/^\s+([a-zA-Z]+)\(/gm), m => m[1]));
+};
+
+describe('TypeScript definitions of the inline entry point', () => {
+  const js = () => fs.readFileSync(path.join(ROOT, 'inline.js'), 'utf8');
+  const dts = () => fs.readFileSync(path.join(ROOT, 'inline.d.ts'), 'utf8');
+
+  it('declare every method of PushwooshInline and nothing else', () => {
+    const wrapper = [...blockMethods(js(), 'export const PushwooshInline = {')].sort();
+    const declared = [...blockMethods(dts(), 'export const PushwooshInline: {')].sort();
+    expect(wrapper.length).toBeGreaterThan(8);
+    expect(declared).toEqual(wrapper);
+  });
+
+  it('declare the component, the error and its codes', () => {
+    expect(js()).toMatch(/export function PushwooshInlineSlot\(/);
+    expect(dts()).toMatch(/export const PushwooshInlineSlot: ComponentType<PushwooshInlineSlotProps>/);
+    expect(js()).toMatch(/export class PushwooshInlineError extends Error/);
+    expect(dts()).toMatch(/export class PushwooshInlineError extends Error/);
+    const codes = Array.from(js().matchAll(/^PushwooshInlineError\.([A-Z_]+) = (\d);/gm), m => `${m[1]}: ${m[2]}`);
+    expect(codes).toHaveLength(6);
+    codes.forEach(code => expect(dts()).toContain(`static readonly ${code};`));
+  });
+});
+
 describe('TypeScript definitions', () => {
   it('declare every public method of the JS wrapper and nothing else', () => {
     const wrapper = [...wrapperMethods()].sort();

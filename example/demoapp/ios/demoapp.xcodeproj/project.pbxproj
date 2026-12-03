@@ -920,7 +920,7 @@
 			repositoryURL = "https://github.com/Pushwoosh/Pushwoosh-XCFramework.git";
 			requirement = {
 				kind = exactVersion;
-				version = 7.3.2;
+				version = 7.3.3;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */

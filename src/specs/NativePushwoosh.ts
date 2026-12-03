@@ -64,6 +64,15 @@ export interface Spec extends TurboModule {
   createLocalNotification(params: Object): void;
   clearLocalNotification(): void;
   clearNotificationCenter(): void;
+  // Inline banners, wrapped by PushwooshInline in inline.js. A failed request rejects
+  // with the code "0".."5" of PushwooshInlineError.
+  requestInlineSlots(slotIds: Array<string>): Promise<void>;
+  getInlineBanner(slotId: string): Promise<Object | null>;
+  trackInlineShown(slotId: string, bannerId: string): Promise<void>;
+  trackInlineClick(slotId: string, bannerId: string, elementId: string | null): Promise<void>;
+  dismissInlineBanner(slotId: string, bannerId: string): Promise<void>;
+  setInlineColorScheme(colorScheme: string): Promise<void>;
+  getInlineColorScheme(): Promise<string>;
 }
 
 // `get`, not `getEnforcing`: importing the package on a build without the native module (Jest,

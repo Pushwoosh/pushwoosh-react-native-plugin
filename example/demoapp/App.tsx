@@ -13,11 +13,13 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
 import Actions from './Actions';
 import Settings from './Settings';
 import DeepLink from './DeepLink';
+import Inline from './Inline';
 
 type RootTabParamList = {
   Actions: undefined;
   Settings: undefined;
   DeepLink: {url: string} | undefined;
+  Inline: undefined;
 };
 
 const Tab = createBottomTabNavigator<RootTabParamList>();
@@ -45,6 +47,7 @@ const tabIcons: Record<keyof RootTabParamList, [string, string]> = {
   Actions: ['list', 'list-outline'],
   Settings: ['settings', 'settings-outline'],
   DeepLink: ['link', 'link-outline'],
+  Inline: ['albums', 'albums-outline'],
 };
 
 const App = () => {
@@ -92,6 +95,15 @@ const App = () => {
             title: 'PUSHWOOSH DEMO',
             tabBarLabel: 'Deep Link',
             ...tabTestID('tab-deep-link'),
+          }}
+        />
+        <Tab.Screen
+          name="Inline"
+          component={Inline}
+          options={{
+            headerShown: false,
+            tabBarLabel: 'Inline',
+            ...tabTestID('tab-inline'),
           }}
         />
       </Tab.Navigator>

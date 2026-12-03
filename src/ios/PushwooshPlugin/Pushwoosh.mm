@@ -94,6 +94,50 @@ static NSString * const kPushOpenEvent = @"PWPushOpen";
 static NSString * const kPushOpenJSEvent = @"pushOpened";
 static NSString * const kPushReceivedJSEvent = @"pushReceived";
 static NSString * const kInboxMessageTapJSEvent = @"inboxMessageTap";
+static NSString * const kInlineSlotUpdatedJSEvent = @"inlineSlotUpdated";
+static NSString * const kInlineSlotShownJSEvent = @"inlineSlotShown";
+static NSString * const kInlineSlotClickedJSEvent = @"inlineSlotClicked";
+static NSString * const kInlineSlotDismissedJSEvent = @"inlineSlotDismissed";
+
+static NSString * const kInlineErrorDomain = @"com.pushwoosh.inline";
+
+/// `Pushwoosh.inline`, or Nil on SDKs without inline banners (7.3.0 and older). Without the
+/// PushwooshInApp module it is the SDK's no-op stand-in: requests fail with a `com.pushwoosh.module` error.
+static Class pwplugin_inlineBanners(void) {
+    SEL inlineSelector = NSSelectorFromString(@"inline");
+    if (![Pushwoosh respondsToSelector:inlineSelector]) {
+        return Nil;
+    }
+    return ((Class (*)(id, SEL))objc_msgSend)([Pushwoosh class], inlineSelector);
+}
+
+/// JS shape of a PushwooshInlineBanner, the same as Android sends; NSNull for no banner.
+static id pwplugin_inlineBannerValue(id banner) {
+    if (!banner) {
+        return [NSNull null];
+    }
+    NSDate *expireDate = [banner valueForKey:@"expireDate"];
+    return @{
+        @"slotId" : objectOrNull([banner valueForKey:@"slotId"]),
+        @"bannerId" : objectOrNull([banner valueForKey:@"bannerId"]),
+        @"version" : objectOrNull([banner valueForKey:@"version"]),
+        @"format" : objectOrNull([banner valueForKey:@"format"]),
+        @"html" : objectOrNull([banner valueForKey:@"html"]),
+        @"payload" : objectOrNull([banner valueForKey:@"payload"]),
+        @"expireDate" : expireDate ? @(expireDate.timeIntervalSince1970) : [NSNull null],
+        @"isTest" : @([[banner valueForKey:@"isTest"] boolValue]),
+    };
+}
+
+// Codes of Android's PushwooshInlineException: inline errors keep 1-5, any other domain is a transport error, 0.
+static void pwplugin_rejectInline(RCTPromiseRejectBlock reject, NSError *error) {
+    if ([error.domain isEqualToString:kInlineErrorDomain] && error.code >= 1 && error.code <= 5) {
+        reject([@(error.code) stringValue], error.localizedDescription, error);
+        return;
+    }
+    NSString *message = [NSString stringWithFormat:@"%@ %ld: %@", error.domain, (long)error.code, error.localizedDescription];
+    reject(@"0", message, error);
+}
 
 /// Returns the push link only when it is a deep link this app can route itself, otherwise nil.
 ///
@@ -354,6 +398,7 @@ RCT_EXPORT_METHOD(init:(NSDictionary*)config success:(RCTResponseSenderBlock)suc
     [PushNotificationManager initializeWithAppCode:appCode appName:nil];
     [[PushNotificationManager pushManager] sendAppOpen];
     [PushNotificationManager pushManager].delegate = self;
+    [self listenToInlineBanners];
 
     [PushwooshPlugin swizzleNotificationSettingsHandler];
 
@@ -718,6 +763,109 @@ RCT_EXPORT_METHOD(deleteMessages:(NSArray<NSString*>*)codes) {
 
 RCT_EXPORT_METHOD(performAction:(NSString*)code) {
     [PWInbox performActionForMessageWithCode:code];
+}
+
+#pragma mark - Inline banners
+
+// One source builds against the trunk pods 7.2.8 too, which have no inline API: everything goes
+// through pwplugin_inlineBanners() and selectors. There the calls behave as without the module.
+
+RCT_EXPORT_METHOD(requestInlineSlots:(NSArray<NSString *> *)slotIds resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+    Class inlineBanners = pwplugin_inlineBanners();
+    if (!inlineBanners) {
+        reject(@"0", @"Inline banners need the PushwooshInApp module of the Pushwoosh iOS SDK 7.3.1 or later: the Swift package with in_app: true.", nil);
+        return;
+    }
+    void (^completion)(NSError *) = ^(NSError *error) {
+        if (error) {
+            pwplugin_rejectInline(reject, error);
+        } else {
+            resolve(nil);
+        }
+    };
+    ((void (*)(id, SEL, NSArray *, id))objc_msgSend)(inlineBanners, NSSelectorFromString(@"requestSlots:completion:"), slotIds ?: @[], completion);
+}
+
+RCT_EXPORT_METHOD(getInlineBanner:(NSString *)slotId resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+    Class inlineBanners = pwplugin_inlineBanners();
+    id banner = inlineBanners ? ((id (*)(id, SEL, NSString *))objc_msgSend)(inlineBanners, NSSelectorFromString(@"bannerForSlot:"), slotId ?: @"") : nil;
+    resolve(pwplugin_inlineBannerValue(banner));
+}
+
+RCT_EXPORT_METHOD(trackInlineShown:(NSString *)slotId bannerId:(NSString *)bannerId resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+    Class inlineBanners = pwplugin_inlineBanners();
+    if (inlineBanners) {
+        ((void (*)(id, SEL, NSString *, NSString *))objc_msgSend)(inlineBanners, NSSelectorFromString(@"trackShownForSlot:bannerId:"), slotId ?: @"", bannerId ?: @"");
+    }
+    resolve(nil);
+}
+
+RCT_EXPORT_METHOD(trackInlineClick:(NSString *)slotId bannerId:(NSString *)bannerId elementId:(NSString *)elementId resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+    Class inlineBanners = pwplugin_inlineBanners();
+    if (inlineBanners) {
+        ((void (*)(id, SEL, NSString *, NSString *, NSString *))objc_msgSend)(inlineBanners, NSSelectorFromString(@"trackClickForSlot:bannerId:elementId:"), slotId ?: @"", bannerId ?: @"", elementId);
+    }
+    resolve(nil);
+}
+
+RCT_EXPORT_METHOD(dismissInlineBanner:(NSString *)slotId bannerId:(NSString *)bannerId resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+    Class inlineBanners = pwplugin_inlineBanners();
+    if (inlineBanners) {
+        ((void (*)(id, SEL, NSString *, NSString *))objc_msgSend)(inlineBanners, NSSelectorFromString(@"dismissSlot:bannerId:"), slotId ?: @"", bannerId ?: @"");
+    }
+    resolve(nil);
+}
+
+// The order of PWInlineColorScheme: app, system, light, dark.
+static NSArray<NSString *> *pwplugin_inlineColorSchemes(void) {
+    return @[ @"app", @"system", @"light", @"dark" ];
+}
+
+RCT_EXPORT_METHOD(setInlineColorScheme:(NSString *)colorScheme resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+    Class inlineBanners = pwplugin_inlineBanners();
+    NSUInteger value = [pwplugin_inlineColorSchemes() indexOfObject:colorScheme ?: @""];
+    if (inlineBanners) {
+        ((void (*)(id, SEL, NSInteger))objc_msgSend)(inlineBanners, NSSelectorFromString(@"setColorScheme:"), value == NSNotFound ? 0 : (NSInteger)value);
+    }
+    resolve(nil);
+}
+
+RCT_EXPORT_METHOD(getInlineColorScheme:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+    Class inlineBanners = pwplugin_inlineBanners();
+    NSInteger value = inlineBanners ? ((NSInteger (*)(id, SEL))objc_msgSend)(inlineBanners, NSSelectorFromString(@"colorScheme")) : 0;
+    NSArray<NSString *> *schemes = pwplugin_inlineColorSchemes();
+    resolve(value >= 0 && value < (NSInteger)schemes.count ? schemes[value] : schemes[0]);
+}
+
+// Only with the module linked: the SDK's no-op stand-in logs every call it gets.
+- (void)listenToInlineBanners {
+    Class inlineBanners = pwplugin_inlineBanners();
+    if (inlineBanners && NSClassFromString(@"PushwooshInlineView")) {
+        ((void (*)(id, SEL, id))objc_msgSend)(inlineBanners, NSSelectorFromString(@"setDelegate:"), self);
+    }
+}
+
+- (void)sendInlineEvent:(NSString *)event slotId:(NSString *)slotId banner:(id)banner elementId:(NSString *)elementId {
+    [self sendJSEvent:event withArgs:@{ @"slotId" : objectOrNull(slotId),
+                                        @"banner" : pwplugin_inlineBannerValue(banner),
+                                        @"elementId" : objectOrNull(elementId) }];
+}
+
+// PWInlineDelegate, declared only by SDKs with inline banners; the SDK calls what the delegate responds to.
+- (void)inlineSlot:(NSString *)slotId didUpdate:(id)banner {
+    [self sendInlineEvent:kInlineSlotUpdatedJSEvent slotId:slotId banner:banner elementId:nil];
+}
+
+- (void)inlineSlot:(NSString *)slotId didShow:(id)banner {
+    [self sendInlineEvent:kInlineSlotShownJSEvent slotId:slotId banner:banner elementId:nil];
+}
+
+- (void)inlineSlot:(NSString *)slotId didClick:(id)banner elementId:(NSString *)elementId {
+    [self sendInlineEvent:kInlineSlotClickedJSEvent slotId:slotId banner:banner elementId:elementId];
+}
+
+- (void)inlineSlot:(NSString *)slotId didDismiss:(id)banner {
+    [self sendInlineEvent:kInlineSlotDismissedJSEvent slotId:slotId banner:banner elementId:nil];
 }
 
 #pragma mark -
@@ -1150,7 +1298,8 @@ RCT_EXPORT_METHOD(getRichMediaType:(RCTResponseSenderBlock)callback) {
 }
 
 - (NSArray<NSString *> *)supportedEvents {
-    return @[ kPushOpenJSEvent, kPushReceivedJSEvent, kInboxMessageTapJSEvent ];
+    return @[ kPushOpenJSEvent, kPushReceivedJSEvent, kInboxMessageTapJSEvent, kInlineSlotUpdatedJSEvent,
+              kInlineSlotShownJSEvent, kInlineSlotClickedJSEvent, kInlineSlotDismissedJSEvent ];
 }
 
 @end

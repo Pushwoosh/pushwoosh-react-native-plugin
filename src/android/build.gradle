@@ -144,7 +144,7 @@ android {
 }
 
 ext {
-    pushwoosh = "6.17.4"
+    pushwoosh = "6.17.5"
 }
 
 dependencies {
@@ -156,6 +156,8 @@ dependencies {
     implementation "com.pushwoosh:pushwoosh-badge:${pushwoosh}"
     implementation "com.pushwoosh:pushwoosh-inbox:${pushwoosh}"
     implementation "com.pushwoosh:pushwoosh-inbox-ui:${pushwoosh}"
+    // Inline banners (PushwooshInlineView); its plugin also turns on server Native In-App messages
+    implementation "com.pushwoosh:pushwoosh-inapp-ui:${pushwoosh}"
     // InboxActivity calls androidx.activity.EdgeToEdge, added in 1.8.0; inbox-ui itself
     // resolves 1.6.0, so the inbox screen dies with ClassNotFoundException without this
     implementation "androidx.activity:activity:1.8.0"

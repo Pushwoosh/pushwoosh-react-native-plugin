@@ -9,8 +9,11 @@ import com.facebook.react.bridge.ReactApplicationContext;
 import com.facebook.react.module.model.ReactModuleInfo;
 import com.facebook.react.module.model.ReactModuleInfoProvider;
 import com.facebook.react.turbomodule.core.interfaces.TurboModule;
+import com.facebook.react.uimanager.ViewManager;
 
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 // BaseReactPackage already implements ReactPackage; it is repeated because the autolinking scan
@@ -42,5 +45,10 @@ public class PushwooshPackage extends BaseReactPackage implements ReactPackage {
             ));
             return modules;
         };
+    }
+
+    @Override
+    public List<ViewManager> createViewManagers(ReactApplicationContext reactContext) {
+        return Collections.singletonList(new InlineSlotViewManager());
     }
 }
