@@ -23,7 +23,7 @@
 
 ## Documentation
 
-- [Integration Guide](https://docs.pushwoosh.com/platform-docs/pushwoosh-sdk/cross-platform-frameworks/react-native/integrating-react-native-plugin) — step-by-step setup
+- [Integration Guide](https://docs.pushwoosh.com/developer/pushwoosh-sdk/cross-platform-frameworks/react-native/integration/integrating-react-native-plugin/) — step-by-step setup
 - [API Reference](docs/README.md) — full API documentation
 - [Sample Project](https://github.com/Pushwoosh/pushwoosh-react-native-plugin/tree/master/example/demoapp) — ready-to-run demo app on the current React Native (New Architecture)
 - [Legacy Sample Project](https://github.com/Pushwoosh/pushwoosh-react-native-plugin/tree/master/example/demoapp-legacy) — the same demo on React Native 0.74 with the legacy architecture
@@ -122,7 +122,8 @@ stays at the last version published to trunk.
 
 The helper adds the package, at the version the plugin pins, and its `PushwooshFramework`,
 `PushwooshCore`, `PushwooshBridge` and `PushwooshInboxKit` products to every app target that links the
-plugin. With `in_app: true` it also adds `PushwooshInApp`, to the app targets only. Running
+plugin. With `in_app: true` it also adds `PushwooshInApp`, to the app targets only, and with
+`geozones: true` the Geozones package (below). Running
 `pod install` again changes nothing, and on React Native below 0.75 the helper does nothing at all.
 Both static (the default) and dynamic (`USE_FRAMEWORKS=dynamic`) linking work.
 
@@ -152,6 +153,18 @@ on the package and on the trunk pods alike, see [Message Inbox](#4-message-inbox
 linked into the app targets only, not into extensions. Remove the flag and run `pod install` to take it
 out again. In-App and inline banners on iOS are available only through the Swift package (React
 Native 0.75+ with the helper); CocoaPods is not supported.
+
+**Geozones (optional).** The native Geozones module is not linked by default and has no JavaScript
+API in the plugin: the app starts it from native code, for example
+`[[PWGeozonesManager sharedManager] startLocationTracking]`. To add it, pass `geozones: true` to the
+helper: `pushwoosh_spm_post_install(installer, geozones: true)` (it works together with `in_app` and
+`extra_targets`). The helper adds the
+[PushwooshGeozones-XCFramework](https://github.com/Pushwoosh/PushwooshGeozones-XCFramework) package
+at the same version as the native SDK and links `PushwooshGeozones` into the same targets as the SDK,
+`extra_targets` included. To take the package out again, pass `geozones: false` and run `pod install`.
+Without the option the helper does not touch Geozones, so a PushwooshGeozones-XCFramework package
+added in Xcode by hand stays as it is; switch to `geozones: true` to have the helper keep its version
+equal to the native SDK.
 
 #### Notification Service Extension
 
@@ -576,7 +589,7 @@ follows the phone setting.
 | Method | Description |
 |--------|-------------|
 | `createLocalNotification(config)` | Schedule a local notification |
-| `clearLocalNotification()` | Clear all pending local notifications |
+| `clearLocalNotification()` | Cancel all pending local notifications. On iOS it also removes every notification already shown in Notification Center, pushes included |
 | `clearNotificationCenter()` | Clear all notifications from notification center |
 
 ### Badge Management
@@ -668,7 +681,7 @@ From `pushwoosh-react-native-plugin/inline`, see [Inline In-App Banners](#7-inli
 
 ## License
 
-Pushwoosh React Native Plugin is available under the MIT license. See [LICENSE](LICENSE) for details.
+Pushwoosh React Native Plugin is available under the MIT license. See [LICENSE](LICENSE.md) for details.
 
 ---
 

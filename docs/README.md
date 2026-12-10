@@ -180,7 +180,7 @@ Set tags associated with current device and application.
 Example:
 
 ```js
-pushNotification.setTags({ "string_tag" : "Hello world", "int_tag" : 42, "list_tag":["hello", "world"]});
+Pushwoosh.setTags({ "string_tag" : "Hello world", "int_tag" : 42, "list_tag":["hello", "world"]});
 ```
 
 

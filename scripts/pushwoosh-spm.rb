@@ -19,6 +19,11 @@
 # `in_app: true` also links the optional PushwooshInApp product into the app targets, never into
 # extra_targets; removing the flag takes it out again on the next pod install.
 #
+# `geozones: true` adds the separate PushwooshGeozones-XCFramework package at the version of the
+# Pushwoosh package and links its PushwooshGeozones product into the same targets, extra_targets
+# included; `geozones: false` takes the product and the package out again on the next pod install.
+# Without the option the helper leaves Geozones as they are, so a package added in Xcode by hand stays.
+#
 # It runs after react_native_post_install because that is where React Native records the package
 # in the Pods project; the package version is read from there, so the podspec stays the only
 # place that pins it. On React Native below 0.75 there is no package and the helper does nothing.
@@ -32,18 +37,27 @@ module PushwooshSPM
   PRODUCTS = %w[PushwooshFramework PushwooshCore PushwooshBridge PushwooshInboxKit].freeze
   TRUNK_PODS = %w[PushwooshXCFramework].freeze
   IN_APP_PRODUCT = 'PushwooshInApp'.freeze
+  GEOZONES_URL = 'https://github.com/Pushwoosh/PushwooshGeozones-XCFramework.git'.freeze
+  GEOZONES_PRODUCT = 'PushwooshGeozones'.freeze
 
   module_function
 
-  def post_install(installer, extra_targets: [], in_app: false)
+  def post_install(installer, extra_targets: [], in_app: false, geozones: nil)
     unless [true, false].include?(in_app)
       raise "pushwoosh_spm_post_install: in_app must be true or false, got #{in_app.inspect}"
+    end
+    unless [true, false, nil].include?(geozones)
+      raise "pushwoosh_spm_post_install: geozones must be true, false or nil, got #{geozones.inspect}"
     end
     package = installer.pods_project && find_package(installer.pods_project)
     unless package
       if in_app
         log 'in_app: true needs the Swift package (React Native 0.75+ with this helper); ' \
             'PushwooshInApp is not linked'
+      end
+      if geozones
+        log 'geozones: true needs the Swift package (React Native 0.75+ with this helper); ' \
+            'PushwooshGeozones is not linked'
       end
       log 'no Pushwoosh package in the Pods project (React Native below 0.75, or the helper ran ' \
           'before react_native_post_install): nothing to do'
@@ -63,25 +77,26 @@ module PushwooshSPM
           remove_product(target, IN_APP_PRODUCT)
         end
       end
+      link_geozones(project, targets, requirement, geozones) unless geozones.nil?
       project.save
     end
   end
 
-  def find_package(project)
-    find_packages(project).first
+  def find_package(project, url = PACKAGE_URL)
+    find_packages(project, url).first
   end
 
-  def find_packages(project)
+  def find_packages(project, url = PACKAGE_URL)
     project.root_object.package_references.select do |reference|
       reference.is_a?(Xcodeproj::Project::Object::XCRemoteSwiftPackageReference) &&
-        same_repository?(reference.repositoryURL)
+        same_repository?(reference.repositoryURL, url)
     end
   end
 
   # A reference added by hand may spell the same repository without `.git`, with a trailing
   # slash or in another case; all of them are the package, not a second one.
-  def same_repository?(url)
-    normalize_url(url) == normalize_url(PACKAGE_URL)
+  def same_repository?(url, package_url = PACKAGE_URL)
+    normalize_url(url) == normalize_url(package_url)
   end
 
   def normalize_url(url)
@@ -142,40 +157,58 @@ module PushwooshSPM
     "#{requirement['kind']} #{requirement['version'] || requirement['minimumVersion']}".strip
   end
 
-  def ensure_package(project, requirement)
-    reference = find_package(project)
+  def ensure_package(project, requirement, url = PACKAGE_URL)
+    reference = find_package(project, url)
     if reference.nil?
       reference = project.new(Xcodeproj::Project::Object::XCRemoteSwiftPackageReference)
-      reference.repositoryURL = PACKAGE_URL
+      reference.repositoryURL = url
       reference.requirement = requirement.dup
       project.root_object.package_references << reference
-      log "adding #{PACKAGE_URL} (#{describe(requirement)}) to #{File.basename(project.path)}"
+      log "adding #{url} (#{describe(requirement)}) to #{File.basename(project.path)}"
     else
-      if reference.repositoryURL != PACKAGE_URL
-        log "rewriting #{reference.repositoryURL} to #{PACKAGE_URL} in #{File.basename(project.path)}"
-        reference.repositoryURL = PACKAGE_URL
+      if reference.repositoryURL != url
+        log "rewriting #{reference.repositoryURL} to #{url} in #{File.basename(project.path)}"
+        reference.repositoryURL = url
       end
       if reference.requirement != requirement
-        log "aligning the package requirement in #{File.basename(project.path)} with the podspec " \
+        log "aligning the #{url} requirement in #{File.basename(project.path)} with the podspec " \
             "(#{describe(requirement)})"
         reference.requirement = requirement.dup
       end
     end
-    drop_duplicate_packages(project, reference)
+    drop_duplicate_packages(project, reference, url)
     reference
   end
 
   # Adding the package by hand and then letting the helper run leaves two references to the same
   # repository, and Xcode refuses to resolve a project that declares one package identity twice.
-  def drop_duplicate_packages(project, keep)
-    duplicates = find_packages(project).reject { |reference| reference == keep }
+  def drop_duplicate_packages(project, keep, url = PACKAGE_URL)
+    duplicates = find_packages(project, url).reject { |reference| reference == keep }
     return if duplicates.empty?
-    log "removing #{duplicates.size} duplicate reference(s) to #{PACKAGE_URL} in " \
+    log "removing #{duplicates.size} duplicate reference(s) to #{url} in " \
         "#{File.basename(project.path)}"
     native_targets(project).each { |target| repoint_products(target, keep, duplicates) }
-    duplicates.each do |reference|
-      project.root_object.package_references.delete(reference)
-      reference.remove_from_project
+    duplicates.each { |reference| remove_package(project, reference) }
+  end
+
+  def remove_package(project, reference)
+    project.root_object.package_references.delete(reference)
+    reference.remove_from_project
+  end
+
+  # The geozones package declares no dependency on the Pushwoosh package, whose frameworks it links
+  # at run time, so this requirement is the only thing that keeps the two versions equal.
+  def link_geozones(project, targets, requirement, enabled)
+    if enabled
+      reference = ensure_package(project, requirement, GEOZONES_URL)
+      targets.each { |target| ensure_product(project, target, reference, GEOZONES_PRODUCT) }
+      return
+    end
+    packages = find_packages(project, GEOZONES_URL)
+    native_targets(project).each { |target| remove_product(target, GEOZONES_PRODUCT, packages) }
+    packages.each do |reference|
+      log "removing #{reference.repositoryURL} from #{File.basename(project.path)}"
+      remove_package(project, reference)
     end
   end
 
@@ -221,9 +254,11 @@ module PushwooshSPM
     phase.files << file
   end
 
-  def remove_product(target, name)
+  # With packages given, a product of that name from any other package (a local copy, a fork) stays.
+  def remove_product(target, name, packages = nil)
     target.package_product_dependencies.to_a.each do |dependency|
       next unless dependency.product_name == name
+      next if packages && !packages.include?(dependency.package)
       log "removing #{name} from #{target.name}"
       drop_product(target, dependency)
     end
@@ -277,6 +312,6 @@ module PushwooshSPM
   end
 end
 
-def pushwoosh_spm_post_install(installer, extra_targets: [], in_app: false)
-  PushwooshSPM.post_install(installer, extra_targets: extra_targets, in_app: in_app)
+def pushwoosh_spm_post_install(installer, extra_targets: [], in_app: false, geozones: nil)
+  PushwooshSPM.post_install(installer, extra_targets: extra_targets, in_app: in_app, geozones: geozones)
 end
