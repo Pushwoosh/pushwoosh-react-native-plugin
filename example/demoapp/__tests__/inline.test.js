@@ -166,9 +166,9 @@ describe('PushwooshInline errors', () => {
     [
       'the iOS module missing',
       '0',
-      'com.pushwoosh.module -1: Optional Pushwoosh module not linked.',
+      'Inline banners need the PushwooshInApp module of the Pushwoosh iOS SDK 7.3.1 or later: the Swift package with in_app: true.',
       0,
-      'com.pushwoosh.module -1: Optional Pushwoosh module not linked.',
+      'Inline banners need the PushwooshInApp module of the Pushwoosh iOS SDK 7.3.1 or later: the Swift package with in_app: true.',
     ],
     ['an Android owner change', '5', 'User change is not confirmed', 5, 'User change is not confirmed'],
     ['a code outside 0-5', 'E_UNKNOWN', 'Something', 0, 'Something'],

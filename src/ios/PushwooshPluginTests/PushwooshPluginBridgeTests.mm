@@ -25,6 +25,35 @@ typedef void (^PWCompletion)(NSError *error);
 @implementation PWFakeInboxTabs
 @end
 
+/// Stands in for the Class that `+[Pushwoosh inbox]` returns: `+getTabs` is its only API here.
+@interface PWFakeInboxCenter : NSObject
+@property (class, nonatomic, strong, nullable) id tabs;
++ (id)getTabs;
+@end
+
+@implementation PWFakeInboxCenter
+static id _fakeTabs;
++ (id)tabs { return _fakeTabs; }
++ (void)setTabs:(id)tabs { _fakeTabs = tabs; }
++ (id)getTabs { return _fakeTabs; }
+@end
+
+/// Stands in for the Class that `+[Pushwoosh inline]` returns with the PushwooshInApp module linked.
+@interface PWFakeInlineBanners : NSObject
+@property (class, nonatomic, copy, nullable) NSArray *requestedSlots;
++ (void)requestSlots:(NSArray *)slotIds completion:(void (^)(NSError *))completion;
+@end
+
+@implementation PWFakeInlineBanners
+static NSArray *_requestedSlots;
++ (NSArray *)requestedSlots { return _requestedSlots; }
++ (void)setRequestedSlots:(NSArray *)slots { _requestedSlots = slots; }
++ (void)requestSlots:(NSArray *)slotIds completion:(void (^)(NSError *))completion {
+    _requestedSlots = slotIds;
+    completion(nil);
+}
+@end
+
 @interface PushwooshPluginBridgeTests : PWPluginTestCase
 @end
 
@@ -244,8 +273,13 @@ typedef void (^PWCompletion)(NSError *error);
 
 #pragma mark - Inbox tabs
 
-// Verifies that a native SDK without the tabs API (7.2.x) resolves getTabs() with an empty array.
+// Verifies that an SDK whose inbox has no getTabs (7.3.0 and older) resolves getTabs() with an
+// empty array.
 - (void)testGetTabsResolvesEmptyWithoutTheNativeTabsAPI {
+    id sdk = OCMClassMock([Pushwoosh class]);
+    [self addTeardownBlock:^{ [sdk stopMocking]; }];
+    OCMStub(ClassMethod([sdk inbox])).andReturn([NSObject class]);
+
     __block id resolved = nil;
     __block BOOL rejected = NO;
     [self.plugin getTabs:^(id result) { resolved = result; }
@@ -253,6 +287,28 @@ typedef void (^PWCompletion)(NSError *error);
 
     XCTAssertEqualObjects(resolved, @[]);
     XCTAssertFalse(rejected);
+}
+
+// Verifies that tabs returned by the SDK's getTabs reach JS through nativeInboxTabs.
+- (void)testGetTabsResolvesTabsFromTheNativeTabsAPI {
+    PWFakeInboxTab *tab = [PWFakeInboxTab new];
+    tab.identifier = @"t1";
+    tab.title = @"T1";
+    PWFakeInboxTabs *tabs = [PWFakeInboxTabs new];
+    tabs.tabs = @[ tab ];
+    PWFakeInboxCenter.tabs = tabs;
+    id sdk = OCMClassMock([Pushwoosh class]);
+    [self addTeardownBlock:^{
+        [sdk stopMocking];
+        PWFakeInboxCenter.tabs = nil;
+    }];
+    OCMStub(ClassMethod([sdk inbox])).andReturn([PWFakeInboxCenter class]);
+
+    __block id resolved = nil;
+    [self.plugin getTabs:^(id result) { resolved = result; }
+                  reject:^(NSString *code, NSString *message, NSError *error) {}];
+
+    XCTAssertEqualObjects(resolved, (@[ @{ @"id" : @"t1", @"title" : @"T1" } ]));
 }
 
 // Verifies that native tabs reach JS as {id, title} in server order.
@@ -347,6 +403,44 @@ typedef void (^PWCompletion)(NSError *error);
     XCTAssertEqualObjects(scheduled.content.userInfo, @{ @"orderId" : @"42" });
     XCTAssertTrue([scheduled.trigger isKindOfClass:[UNTimeIntervalNotificationTrigger class]]);
     XCTAssertEqual(((UNTimeIntervalNotificationTrigger *)scheduled.trigger).timeInterval, 5);
+}
+
+#pragma mark - Inline banners
+
+// Verifies that without the PushwooshInApp module, where the SDK hands out its PWMissingModule
+// stand-in, requestSlots rejects with code 0 and a message that names the module.
+- (void)testRequestInlineSlotsNamesTheModuleWhenItIsNotLinked {
+    Class missingModule = NSClassFromString(@"PWMissingModule");
+    XCTAssertNotNil(missingModule);
+    OCMStub(ClassMethod([self.pushwoosh inline])).andReturn(missingModule);
+
+    __block NSString *code = nil;
+    __block NSString *message = nil;
+    [self.plugin requestInlineSlots:@[ @"s1" ]
+                            resolve:^(id result) {}
+                             reject:^(NSString *c, NSString *m, NSError *error) {
+                                 code = c;
+                                 message = m;
+                             }];
+
+    XCTAssertEqualObjects(code, @"0");
+    XCTAssertTrue([message containsString:@"PushwooshInApp"], @"%@", message);
+}
+
+// Verifies that with the module linked requestSlots reaches the SDK and resolves.
+- (void)testRequestInlineSlotsReachesTheLinkedModule {
+    OCMStub(ClassMethod([self.pushwoosh inline])).andReturn([PWFakeInlineBanners class]);
+    [self addTeardownBlock:^{ PWFakeInlineBanners.requestedSlots = nil; }];
+
+    __block BOOL resolved = NO;
+    __block BOOL rejected = NO;
+    [self.plugin requestInlineSlots:@[ @"s1" ]
+                            resolve:^(id result) { resolved = YES; }
+                             reject:^(NSString *c, NSString *m, NSError *error) { rejected = YES; }];
+
+    XCTAssertTrue(resolved);
+    XCTAssertFalse(rejected);
+    XCTAssertEqualObjects(PWFakeInlineBanners.requestedSlots, @[ @"s1" ]);
 }
 
 @end

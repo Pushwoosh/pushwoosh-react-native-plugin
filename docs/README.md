@@ -544,7 +544,7 @@ getTabs(): Promise<{ id: string, title: string }[]>
 ```
 
 **[android, ios]**  
-Returns the Inbox tabs in server order, without the "All" tab, and `[]` when there are none. On iOS the tabs come with the Swift package (native iOS SDK 7.3 or newer); with the CocoaPods trunk pods (native iOS SDK 7.2.8) iOS returns an empty array. Tabs reflect the last Inbox load.
+Returns the Inbox tabs in server order, without the "All" tab, and `[]` when there are none. On iOS the tabs need native iOS SDK 7.3 or newer, which both the Swift package and the CocoaPods trunk pods (7.3.1) bring; with plugin 7.0.9 and older on the trunk pods iOS returns an empty array. Tabs reflect the last Inbox load.
 
 ### setCommunicationEnabled
 

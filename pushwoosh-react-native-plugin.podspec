@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name             = "pushwoosh-react-native-plugin"
-  s.version          = "7.0.9"
+  s.version          = "7.0.10"
   s.summary          = "React Native Pushwoosh Push Notifications module"
   s.requires_arc = true
   s.author       = 'Pushwoosh'
@@ -38,7 +38,7 @@ Pod::Spec.new do |s|
       queued = Pod::UI.respond_to?(:warnings) && Pod::UI.warnings.any? { |w| w[:message] == message }
       Pod::UI.warn message unless queued
     end
-    s.dependency 'PushwooshXCFramework', '7.2.8'
-    s.dependency 'PushwooshXCFramework/PushwooshInboxKit', '7.2.8'
+    s.dependency 'PushwooshXCFramework', '7.3.1'
+    s.dependency 'PushwooshXCFramework/PushwooshInboxKit', '7.3.1'
   end
 end

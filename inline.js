@@ -26,8 +26,8 @@ const SLOT_DISMISSED_EVENT = 'inlineSlotDismissed';
 /**
  * Why an inline request failed. The same codes on iOS and Android, see the constants below. The native
  * codes map one to one: iOS errors of the `com.pushwoosh.inline` domain are 1-5, any other iOS error
- * (transport, `com.pushwoosh.module` when the PushwooshInApp module is not linked) is 0 with the domain and
- * code at the start of the message; Android PushwooshInlineException codes are 0-5.
+ * (transport) is 0 with the domain and code at the start of the message, and a missing PushwooshInApp
+ * module is 0 with a message that names it; Android PushwooshInlineException codes are 0-5.
  */
 export class PushwooshInlineError extends Error {
 	constructor(code, message) {

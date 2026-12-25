@@ -185,6 +185,7 @@ final class PWPluginInboxPresenterTests: XCTestCase {
         let isActionPerformed = false
         let actionParams: [AnyHashable: Any]! = [:]
         let attachmentUrl: String! = nil
+        let tabId: String? = nil
 
         init(code: String, type: PWInboxMessageType = .URL) {
             self.code = code

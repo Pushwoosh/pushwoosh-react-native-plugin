@@ -27,6 +27,9 @@
 # It runs after react_native_post_install because that is where React Native records the package
 # in the Pods project; the package version is read from there, so the podspec stays the only
 # place that pins it. On React Native below 0.75 there is no package and the helper does nothing.
+# When the plugin's pod builds into its own folder (use_frameworks!, or a static library on React
+# Native 0.86 and older) it also adds a build phase to that pod target that removes the duplicate
+# package .signature files, which otherwise fail `xcodebuild archive`.
 # A second pod install changes nothing: the reference and the products are added once.
 require 'xcodeproj'
 
@@ -39,6 +42,8 @@ module PushwooshSPM
   IN_APP_PRODUCT = 'PushwooshInApp'.freeze
   GEOZONES_URL = 'https://github.com/Pushwoosh/PushwooshGeozones-XCFramework.git'.freeze
   GEOZONES_PRODUCT = 'PushwooshGeozones'.freeze
+  SIGNATURE_PHASE = 'Drop duplicate Pushwoosh xcframework signatures'.freeze
+  SIGNATURE_SCRIPT = 'rm -f "${CONFIGURATION_BUILD_DIR}"/Pushwoosh*.xcframework-*.signature'.freeze
 
   module_function
 
@@ -66,6 +71,7 @@ module PushwooshSPM
     requirement = checked_requirement(package.requirement)
     warn_about_trunk_pods(installer)
     relink_flattened_module_map(installer)
+    drop_duplicate_signatures(installer)
     apps = app_targets(installer)
     targets_by_project(installer, extra_targets).each do |project, targets|
       reference = ensure_package(project, requirement)
@@ -271,9 +277,7 @@ module PushwooshSPM
   # later post_install steps save the same objects again.
   def relink_flattened_module_map(installer)
     plugin = installer.pods_project.targets.find { |target| target.name == PLUGIN_POD }
-    return unless plugin && plugin.build_configurations.any? do |config|
-      config.build_settings['CONFIGURATION_BUILD_DIR'] == '${PODS_CONFIGURATION_BUILD_DIR}'
-    end
+    return unless plugin && flattened?(plugin)
     nested = "${PODS_CONFIGURATION_BUILD_DIR}/#{PLUGIN_POD}/#{PLUGIN_MODULE}.modulemap"
     flat = "${PODS_CONFIGURATION_BUILD_DIR}/#{PLUGIN_MODULE}.modulemap"
     installer.aggregate_targets.each do |aggregate|
@@ -288,6 +292,33 @@ module PushwooshSPM
         config.save_as(Pathname.new(aggregate.xcconfig_path(config_name))) if changed
       end
     end
+  end
+
+  def flattened?(plugin)
+    plugin.build_configurations.any? do |config|
+      config.build_settings['CONFIGURATION_BUILD_DIR'] == '${PODS_CONFIGURATION_BUILD_DIR}'
+    end
+  end
+
+  # A plugin pod that builds into its own folder (a framework, or a static library on React Native
+  # 0.86 and older and under Expo's use_frameworks!) gets its own copy of each package .signature,
+  # so the archive's SignatureCollection sees it twice and fails with `... couldn't be copied to
+  # "Signatures" because an item with the same name already exists` (SDK-1233). A plugin flattened
+  # into the products dir (React Native 0.87) shares the app's only copies, so it gets no phase.
+  # Edited in memory, not saved: CocoaPods writes the Pods project after the post_install hooks, as
+  # relink_flattened_module_map relies on.
+  def drop_duplicate_signatures(installer)
+    plugin = installer.pods_project.targets.find { |target| target.name == PLUGIN_POD }
+    return if plugin.nil? || flattened?(plugin)
+    existing = plugin.shell_script_build_phases.find { |phase| phase.name == SIGNATURE_PHASE }
+    if existing
+      existing.shell_script = SIGNATURE_SCRIPT
+      return
+    end
+    phase = plugin.new_shell_script_build_phase(SIGNATURE_PHASE)
+    phase.shell_script = SIGNATURE_SCRIPT
+    phase.always_out_of_date = '1'
+    log "#{PLUGIN_POD} builds into its own folder: a build phase drops its duplicate Pushwoosh .xcframework signatures"
   end
 
   def warn_about_trunk_pods(installer)

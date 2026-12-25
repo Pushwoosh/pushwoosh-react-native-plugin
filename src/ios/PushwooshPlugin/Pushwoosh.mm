@@ -100,15 +100,29 @@ static NSString * const kInlineSlotClickedJSEvent = @"inlineSlotClicked";
 static NSString * const kInlineSlotDismissedJSEvent = @"inlineSlotDismissed";
 
 static NSString * const kInlineErrorDomain = @"com.pushwoosh.inline";
+static NSString * const kInlineModuleMissing = @"Inline banners need the PushwooshInApp module of the Pushwoosh iOS SDK 7.3.1 or later: the Swift package with in_app: true.";
 
-/// `Pushwoosh.inline`, or Nil on SDKs without inline banners (7.3.0 and older). Without the
-/// PushwooshInApp module it is the SDK's no-op stand-in: requests fail with a `com.pushwoosh.module` error.
+/// `Pushwoosh.inline`, or Nil without the PushwooshInApp module: the SDK then hands out its no-op
+/// stand-in PWMissingModule, or has no `+inline` at all (7.3.0 and older).
 static Class pwplugin_inlineBanners(void) {
     SEL inlineSelector = NSSelectorFromString(@"inline");
     if (![Pushwoosh respondsToSelector:inlineSelector]) {
         return Nil;
     }
-    return ((Class (*)(id, SEL))objc_msgSend)([Pushwoosh class], inlineSelector);
+    Class inlineBanners = ((Class (*)(id, SEL))objc_msgSend)([Pushwoosh class], inlineSelector);
+    return inlineBanners == NSClassFromString(@"PWMissingModule") ? Nil : inlineBanners;
+}
+
+/// pwplugin_inlineBanners() for a call from JS: without the module it logs once what is missing.
+static Class pwplugin_inlineBannersForJS(void) {
+    Class inlineBanners = pwplugin_inlineBanners();
+    if (!inlineBanners) {
+        static dispatch_once_t logged;
+        dispatch_once(&logged, ^{
+            NSLog(@"[Pushwoosh] %@", kInlineModuleMissing);
+        });
+    }
+    return inlineBanners;
 }
 
 /// JS shape of a PushwooshInlineBanner, the same as Android sends; NSNull for no banner.
@@ -767,13 +781,14 @@ RCT_EXPORT_METHOD(performAction:(NSString*)code) {
 
 #pragma mark - Inline banners
 
-// One source builds against the trunk pods 7.2.8 too, which have no inline API: everything goes
-// through pwplugin_inlineBanners() and selectors. There the calls behave as without the module.
+// One source builds against SDKs with and without the inline API: everything goes through
+// pwplugin_inlineBanners() and selectors. Without the PushwooshInApp module requestSlots rejects
+// with kInlineModuleMissing and the other calls do nothing, as on an SDK without inline banners.
 
 RCT_EXPORT_METHOD(requestInlineSlots:(NSArray<NSString *> *)slotIds resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
     Class inlineBanners = pwplugin_inlineBanners();
     if (!inlineBanners) {
-        reject(@"0", @"Inline banners need the PushwooshInApp module of the Pushwoosh iOS SDK 7.3.1 or later: the Swift package with in_app: true.", nil);
+        reject(@"0", kInlineModuleMissing, nil);
         return;
     }
     void (^completion)(NSError *) = ^(NSError *error) {
@@ -787,13 +802,13 @@ RCT_EXPORT_METHOD(requestInlineSlots:(NSArray<NSString *> *)slotIds resolve:(RCT
 }
 
 RCT_EXPORT_METHOD(getInlineBanner:(NSString *)slotId resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
-    Class inlineBanners = pwplugin_inlineBanners();
+    Class inlineBanners = pwplugin_inlineBannersForJS();
     id banner = inlineBanners ? ((id (*)(id, SEL, NSString *))objc_msgSend)(inlineBanners, NSSelectorFromString(@"bannerForSlot:"), slotId ?: @"") : nil;
     resolve(pwplugin_inlineBannerValue(banner));
 }
 
 RCT_EXPORT_METHOD(trackInlineShown:(NSString *)slotId bannerId:(NSString *)bannerId resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
-    Class inlineBanners = pwplugin_inlineBanners();
+    Class inlineBanners = pwplugin_inlineBannersForJS();
     if (inlineBanners) {
         ((void (*)(id, SEL, NSString *, NSString *))objc_msgSend)(inlineBanners, NSSelectorFromString(@"trackShownForSlot:bannerId:"), slotId ?: @"", bannerId ?: @"");
     }
@@ -801,7 +816,7 @@ RCT_EXPORT_METHOD(trackInlineShown:(NSString *)slotId bannerId:(NSString *)banne
 }
 
 RCT_EXPORT_METHOD(trackInlineClick:(NSString *)slotId bannerId:(NSString *)bannerId elementId:(NSString *)elementId resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
-    Class inlineBanners = pwplugin_inlineBanners();
+    Class inlineBanners = pwplugin_inlineBannersForJS();
     if (inlineBanners) {
         ((void (*)(id, SEL, NSString *, NSString *, NSString *))objc_msgSend)(inlineBanners, NSSelectorFromString(@"trackClickForSlot:bannerId:elementId:"), slotId ?: @"", bannerId ?: @"", elementId);
     }
@@ -809,7 +824,7 @@ RCT_EXPORT_METHOD(trackInlineClick:(NSString *)slotId bannerId:(NSString *)banne
 }
 
 RCT_EXPORT_METHOD(dismissInlineBanner:(NSString *)slotId bannerId:(NSString *)bannerId resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
-    Class inlineBanners = pwplugin_inlineBanners();
+    Class inlineBanners = pwplugin_inlineBannersForJS();
     if (inlineBanners) {
         ((void (*)(id, SEL, NSString *, NSString *))objc_msgSend)(inlineBanners, NSSelectorFromString(@"dismissSlot:bannerId:"), slotId ?: @"", bannerId ?: @"");
     }
@@ -822,7 +837,7 @@ static NSArray<NSString *> *pwplugin_inlineColorSchemes(void) {
 }
 
 RCT_EXPORT_METHOD(setInlineColorScheme:(NSString *)colorScheme resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
-    Class inlineBanners = pwplugin_inlineBanners();
+    Class inlineBanners = pwplugin_inlineBannersForJS();
     NSUInteger value = [pwplugin_inlineColorSchemes() indexOfObject:colorScheme ?: @""];
     if (inlineBanners) {
         ((void (*)(id, SEL, NSInteger))objc_msgSend)(inlineBanners, NSSelectorFromString(@"setColorScheme:"), value == NSNotFound ? 0 : (NSInteger)value);
@@ -831,16 +846,15 @@ RCT_EXPORT_METHOD(setInlineColorScheme:(NSString *)colorScheme resolve:(RCTPromi
 }
 
 RCT_EXPORT_METHOD(getInlineColorScheme:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
-    Class inlineBanners = pwplugin_inlineBanners();
+    Class inlineBanners = pwplugin_inlineBannersForJS();
     NSInteger value = inlineBanners ? ((NSInteger (*)(id, SEL))objc_msgSend)(inlineBanners, NSSelectorFromString(@"colorScheme")) : 0;
     NSArray<NSString *> *schemes = pwplugin_inlineColorSchemes();
     resolve(value >= 0 && value < (NSInteger)schemes.count ? schemes[value] : schemes[0]);
 }
 
-// Only with the module linked: the SDK's no-op stand-in logs every call it gets.
 - (void)listenToInlineBanners {
     Class inlineBanners = pwplugin_inlineBanners();
-    if (inlineBanners && NSClassFromString(@"PushwooshInlineView")) {
+    if (inlineBanners) {
         ((void (*)(id, SEL, id))objc_msgSend)(inlineBanners, NSSelectorFromString(@"setDelegate:"), self);
     }
 }

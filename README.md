@@ -70,10 +70,21 @@ That is the whole iOS setup for the app target. The native Pushwoosh SDK comes f
 - On the trunk pods, an app extension whose target uses `pod 'PushwooshXCFramework'` must also take
   `pod 'PushwooshXCFramework/PushwooshInboxKit'`, see
   [Notification Service Extension](#notification-service-extension).
+- Plugin versions newer than 7.0.9 move the trunk pods from 7.2.8 to 7.3.1. An existing
+  `Podfile.lock` keeps 7.2.8, so a plain `pod install` stops with `CocoaPods could not find compatible
+  versions for pod "PushwooshXCFramework/PushwooshInboxKit"` (`In snapshot (Podfile.lock): ... (= 7.2.8)`).
+  Run `pod update PushwooshXCFramework` once in `ios/`: it moves the pod and all its subspecs to 7.3.1.
+  A project that regenerates `ios/` (Expo `npx expo prebuild --clean`, EAS Build) starts without the
+  old lock.
+- Every `pod 'PushwooshXCFramework'` or `pod 'PushwooshXCFramework/<subspec>'` line of your own Podfile
+  that names a version, in any target (an app extension, `PushwooshXCFramework/Geozones` in the app
+  target, any other subspec), must name `7.3.1` or no version at all; another version conflicts with the
+  plugin's pin, for example `CocoaPods could not find compatible versions for pod
+  "PushwooshXCFramework/Core"`.
 
 **CocoaPods trunk becomes read-only on December 2, 2026.** From then on the native SDK gets no
-updates through pods: the plugin keeps building on the last version published there, and new native
-releases come only as the Swift package
+updates through pods: the trunk pods of the plugin are now on 7.3.1, the last version published
+there, and new native releases come only as the Swift package
 [Pushwoosh-XCFramework](https://github.com/Pushwoosh/Pushwoosh-XCFramework). On React Native 0.75
 or newer `pod install` prints a warning about it until the app moves to the package, see
 [Moving to the Swift package](#moving-to-the-swift-package). React Native 0.74 cannot take Swift
@@ -125,7 +136,12 @@ The helper adds the package, at the version the plugin pins, and its `PushwooshF
 plugin. With `in_app: true` it also adds `PushwooshInApp`, to the app targets only, and with
 `geozones: true` the Geozones package (below). Running
 `pod install` again changes nothing, and on React Native below 0.75 the helper does nothing at all.
-Both static (the default) and dynamic (`USE_FRAMEWORKS=dynamic`) linking work.
+Static libraries (the default) and `use_frameworks!` (`USE_FRAMEWORKS=static` or `dynamic`) all build and
+archive. When the plugin's pod builds into a folder of its own (under `use_frameworks!`, under Expo, and
+as a static library on React Native 0.86 and older) the helper also adds a build phase to that pod
+that removes its second copy of the package's `.signature` files; without it `xcodebuild archive`
+fails with `... .xcframework-ios.signature couldn't be copied to "Signatures" because an item with the
+same name already exists` (plugin 7.0.9 and older).
 
 **A notice you can ignore.** With the helper, `pod install` prints React Native's own `Pod
 pushwoosh-react-native-plugin is using swift package(s) ... with static linking, this might cause
@@ -141,7 +157,9 @@ warning. Without changes a managed Expo project builds on the trunk pods. To mov
 turn on `ios.useSwiftPackage` of the Pushwoosh Expo config plugin (`pushwoosh-expo-plugin` newer than
 2.0.7): prebuild then writes the helper lines into the generated Podfile, see
 [iOS: Swift package](https://github.com/Pushwoosh/pushwoosh-expo-plugin#ios-swift-package). A project
-that keeps the generated `ios/` directory checked in can edit its Podfile as above instead.
+that keeps the generated `ios/` directory checked in can edit its Podfile as above instead. Expo's
+`ios.useFrameworks` turns on `use_frameworks!` and still builds the plugin as a static library in a
+folder of its own; with the helper of plugin versions newer than 7.0.9 the archive works there too.
 
 **Message Inbox UI.** On iOS `presentInboxUI()` shows the Inbox screen of the native SDK (InboxKit),
 on the package and on the trunk pods alike, see [Message Inbox](#4-message-inbox).
@@ -416,7 +434,7 @@ while the Inbox is shown is ignored. Colors are numbers from `processColor`, ima
   own; on a message with a link or rich media it is a tap on the card: the event is sent and
   `handleMessageTap` applies.
 - **Tabs.** `getTabs()` returns a Promise of `{ id, title }` objects in server order, without the "All"
-  tab, and `[]` when there are none. On iOS the tabs come with the Swift package (native iOS SDK 7.3 or newer); with the CocoaPods trunk pods (native iOS SDK 7.2.8) iOS returns an empty array. Tabs reflect the last Inbox load.
+  tab, and `[]` when there are none. On iOS the tabs need native iOS SDK 7.3 or newer, which both the Swift package and the CocoaPods trunk pods (7.3.1) bring; with plugin 7.0.9 and older on the trunk pods iOS returns an empty array. Tabs reflect the last Inbox load.
 
 ### 5. Multi-channel Communication
 
@@ -451,9 +469,10 @@ Control Panel. They come from their own entry point, `pushwoosh-react-native-plu
 
 **Setup.** Android needs nothing. On iOS inline banners are part of the In-App module: React Native 0.75+
 on the [Swift package](#moving-to-the-swift-package) with `pushwoosh_spm_post_install(installer, in_app: true)`.
-Without the module, and on the CocoaPods trunk pods (native iOS SDK 7.2.8, also React Native 0.74), the
-app builds and runs as before: the slot component stays empty at zero height and `requestSlots` rejects
-with code `0`.
+Without the module, and on the CocoaPods trunk pods (native iOS SDK 7.3.1, also React Native 0.74), the
+app builds and runs as before: the slot component stays empty at zero height, `requestSlots` rejects
+with code `0` and a message that names the `PushwooshInApp` module, and the other `PushwooshInline`
+calls do nothing and log that message once.
 
 **Slot component.** The native SDK requests the slot's banner, draws it and reports its shows, clicks
 and dismissals by itself:
@@ -522,7 +541,7 @@ bypasses them. A banner is the same object on iOS and Android:
 
 | Code | Constant | Meaning |
 |------|----------|---------|
-| `0` | `OTHER` | Any other failure: no network, a server or HTTP error. On iOS also the In-App module not linked (`com.pushwoosh.module -1`) or a native SDK without inline banners (trunk pods). On iOS the message starts with the native error domain and code |
+| `0` | `OTHER` | Any other failure: no network, a server or HTTP error. On iOS also the In-App module not linked or a native SDK older than 7.3.1: the message then names the `PushwooshInApp` module. Any other iOS failure has the native error domain and code at the start of the message |
 | `1` | `INVALID_ARGUMENT` | No slot ids left after dropping empty ones and duplicates, or more than 10 slots in one request |
 | `2` | `ENDPOINT_UNAVAILABLE` | No inline banners endpoint can be resolved (a reverse proxy without the device API path) |
 | `3` | `RATE_LIMITED` | Too many manual requests: 5 per session, then one per 3 minutes |

@@ -32,6 +32,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)setUserId:(NSString *)userId success:(nullable RCTResponseSenderBlock)success error:(nullable RCTResponseSenderBlock)error;
 - (void)loadMessages:(nullable RCTResponseSenderBlock)success fail:(nullable RCTResponseSenderBlock)fail;
 - (void)getTabs:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject;
+- (void)requestInlineSlots:(NSArray<NSString *> *)slotIds resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject;
 - (void)setRichMediaType:(double)type;
 - (void)getRichMediaType:(RCTResponseSenderBlock)callback;
 - (void)isCommunicationEnabled:(RCTResponseSenderBlock)callback;

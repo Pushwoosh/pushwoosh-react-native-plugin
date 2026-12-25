@@ -17,8 +17,8 @@
 
 /// The view behind the JS PushwooshInlineSlot: holds the SDK's PushwooshInlineView and reports the
 /// height its banner needs, which the JS component animates to. The SDK view is taken at run time,
-/// since the PushwooshInApp module is optional (the Swift package with in_app: true) and the trunk
-/// pods 7.2.8 have no inline banners: without it the slot stays empty and zero high.
+/// since the PushwooshInApp module is optional (the Swift package with in_app: true). Without the
+/// module the slot stays empty and zero high.
 @interface PWPluginInlineSlotView : UIView
 @property (nonatomic, copy) NSString *slotId;
 @property (nonatomic, copy) RCTDirectEventBlock onHeightChange;
